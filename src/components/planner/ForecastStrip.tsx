@@ -1,11 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  formatMinRange12h,
-  formatUtcAsIstClock,
-  formatUtcAsIstTimestamp,
-} from "@/domain/time";
+import { formatMinRange12h, formatUtcAsIstClock, formatUtcAsIstTimestamp } from "@/domain/time";
 import type { ComputedPlan } from "@/domain/types";
 
 interface ForecastStripProps {
@@ -43,10 +39,7 @@ export function ForecastStrip({
 
   const displayPoints = hourly.slice(0, 24).filter((_, idx) => idx >= 6 && idx <= 20);
   const pointsToRender = displayPoints.length > 0 ? displayPoints : hourly.slice(0, 15);
-  const maxPm = Math.max(
-    100,
-    ...pointsToRender.map((p) => (p.pm25 !== null ? p.pm25 : 0)),
-  );
+  const maxPm = Math.max(100, ...pointsToRender.map((p) => (p.pm25 !== null ? p.pm25 : 0)));
 
   const baselineHour = Math.floor(exposure.baselineStartMin / 60) % 24;
   const candidateHour = exposure.candidate
@@ -68,7 +61,11 @@ export function ForecastStrip({
     >
       <div>
         <div className="forecast-header">
-          <h2 id="forecast-heading" className="kicker" style={{ margin: 0, color: "var(--ink-primary)" }}>
+          <h2
+            id="forecast-heading"
+            className="kicker"
+            style={{ margin: 0, color: "var(--ink-primary)" }}
+          >
             Hourly PM₂.₅ forecast <span style={{ textTransform: "none" }}>(µg/m³)</span>
           </h2>
           {pointsToRender.length > 0 && !forceShowTable && (
@@ -98,7 +95,11 @@ export function ForecastStrip({
       )}
 
       {snapshot.mode === "unavailable" && (
-        <div role="alert" className="alert-inline alert-inline-danger" data-testid="unavailable-banner">
+        <div
+          role="alert"
+          className="alert-inline alert-inline-danger"
+          data-testid="unavailable-banner"
+        >
           <p style={{ margin: "0 0 8px" }}>
             <strong>Forecast unavailable:</strong>{" "}
             {snapshot.reason ?? "Could not reach Open-Meteo CAMS forecast."}
@@ -231,21 +232,23 @@ export function ForecastStrip({
         <span>
           {exposure.applied ? "Baseline" : "Now"}:{" "}
           <strong style={{ color: "var(--amber)" }}>
-            {exposure.baselineTwa !== null ? `${Math.round(exposure.baselineTwa)} µg/m³` : "Unknown"}
+            {exposure.baselineTwa !== null
+              ? `${Math.round(exposure.baselineTwa)} µg/m³`
+              : "Unknown"}
           </strong>
           {exposure.candidate && (
             <>
               {" · "}
               {exposure.cautionPrimaryIndoor ? "Lowest hour" : candidateStateLabel}:{" "}
-              <strong style={{ color: exposure.cautionPrimaryIndoor ? "var(--amber)" : "var(--teal)" }}>
+              <strong
+                style={{ color: exposure.cautionPrimaryIndoor ? "var(--amber)" : "var(--teal)" }}
+              >
                 {Math.round(exposure.candidate.twaUgM3)} µg/m³
               </strong>
             </>
           )}
         </span>
-        <span>
-          Clock: {formatUtcAsIstTimestamp(snapshot.referenceNowMs)}
-        </span>
+        <span>Clock: {formatUtcAsIstTimestamp(snapshot.referenceNowMs)}</span>
       </div>
 
       {tableVisible && pointsToRender.length > 0 && (
@@ -280,12 +283,8 @@ export function ForecastStrip({
                 return (
                   <tr key={pt.timeMs}>
                     <td className="tabular-nums">{formatShortHour12(hh)} IST</td>
-                    <td className="tabular-nums">
-                      {pt.pm25 !== null ? pt.pm25 : "Unknown"}
-                    </td>
-                    <td className="tabular-nums">
-                      {pt.usAqi !== null ? pt.usAqi : "Unknown"}
-                    </td>
+                    <td className="tabular-nums">{pt.pm25 !== null ? pt.pm25 : "Unknown"}</td>
+                    <td className="tabular-nums">{pt.usAqi !== null ? pt.usAqi : "Unknown"}</td>
                     <td>{role}</td>
                   </tr>
                 );
@@ -299,9 +298,9 @@ export function ForecastStrip({
         <summary>Source &amp; methodology details</summary>
         <div className="disclosure-body" style={{ fontSize: "0.82rem" }}>
           <p style={{ margin: "0 0 6px" }}>
-            <strong>Timing proxy:</strong> Σ(hourly modeled PM₂.₅ × overlap hours). Compares
-            modeled ambient exposure across hours; not an indoor sensor or health-risk score.
-            Missing hours stay Unknown.
+            <strong>Timing proxy:</strong> Σ(hourly modeled PM₂.₅ × overlap hours). Compares modeled
+            ambient exposure across hours; not an indoor sensor or health-risk score. Missing hours
+            stay Unknown.
           </p>
           <p style={{ margin: 0 }}>
             <strong>Attribution:</strong> {snapshot.resolution}. Fetched:{" "}

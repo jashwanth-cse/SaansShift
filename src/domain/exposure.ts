@@ -1,3 +1,13 @@
+import {
+  CANDIDATE_STEP_MIN,
+  HOUR_MS,
+  MIN_REL_IMPROVEMENT,
+  MIN_TWA_IMPROVEMENT_UG_M3,
+  MINUTE_MS,
+  US_AQI_EXTRA_CAUTION,
+  US_AQI_GENERAL_CAUTION,
+} from "@/domain/constants";
+import { formatMinRangeAsIst, intervalsOverlap, istMinutesToUtcMs } from "@/domain/time";
 import type {
   ExposureComparison,
   ForecastSnapshot,
@@ -5,12 +15,8 @@ import type {
   HourlyPoint,
   WalkCandidate,
 } from "@/domain/types";
-import {
-  formatMinRangeAsIst,
-  intervalsOverlap,
-  istMinutesToUtcMs,
-} from "@/domain/time";
 
+/** Result of evaluating modeled PM2.5 and US AQI across a continuous time interval. */
 export interface IntervalProxyResult {
   complete: boolean;
   proxyUgHm3: number | null;
@@ -19,9 +25,19 @@ export interface IntervalProxyResult {
   hasMissingAqi: boolean;
 }
 
-const HOUR_MS = 3_600_000;
-const MIN_REL_IMPROVEMENT = 0.15; // 15%
-const MIN_TWA_IMPROVEMENT_UG_M3 = 5; // 5 ug/m3 time-weighted average improvement
+interface CandidateScanResult {
+  candidates: WalkCandidate[];
+  windowCountWithoutPickupOverlap: number;
+  skippedPastCount: number;
+}
+
+const INCOMPLETE_INTERVAL: IntervalProxyResult = {
+  complete: false,
+  proxyUgHm3: null,
+  twaUgM3: null,
+  maxUsAqi: null,
+  hasMissingAqi: true,
+};
 
 function normalizeSortedHourly(hourly: HourlyPoint[]): HourlyPoint[] {
   const byTime = new Map<number, HourlyPoint>();
@@ -30,6 +46,29 @@ function normalizeSortedHourly(hourly: HourlyPoint[]): HourlyPoint[] {
     byTime.set(pt.timeMs, pt);
   }
   return Array.from(byTime.values()).sort((a, b) => a.timeMs - b.timeMs);
+}
+
+/**
+ * Evaluates caution tier from overlapping modeled US AQI and household preference.
+ */
+function classifyCaution(
+  maxUsAqi: number | null,
+  hasMissingAqi: boolean,
+  preference: HouseholdInputs["preference"],
+): {
+  cautionState: WalkCandidate["cautionState"];
+  cautionPrimaryIndoor: boolean;
+} {
+  if (hasMissingAqi || maxUsAqi === null) {
+    return { cautionState: "unknown_aqi", cautionPrimaryIndoor: true };
+  }
+  if (maxUsAqi >= US_AQI_GENERAL_CAUTION) {
+    return { cautionState: "elevated_all", cautionPrimaryIndoor: true };
+  }
+  if (preference === "extra_caution" && maxUsAqi > US_AQI_EXTRA_CAUTION) {
+    return { cautionState: "elevated_extra_caution", cautionPrimaryIndoor: true };
+  }
+  return { cautionState: "ok", cautionPrimaryIndoor: false };
 }
 
 /**
@@ -45,13 +84,7 @@ export function computeIntervalProxy(
   preSorted?: HourlyPoint[],
 ): IntervalProxyResult {
   if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) {
-    return {
-      complete: false,
-      proxyUgHm3: null,
-      twaUgM3: null,
-      maxUsAqi: null,
-      hasMissingAqi: true,
-    };
+    return INCOMPLETE_INTERVAL;
   }
 
   const sorted = preSorted ?? normalizeSortedHourly(hourly);
@@ -66,19 +99,11 @@ export function computeIntervalProxy(
     if (ptEnd <= startMs) continue;
     if (pt.timeMs >= endMs) break;
 
-    const overlapStart = Math.max(startMs, pt.timeMs);
-    const overlapEnd = Math.min(endMs, ptEnd);
-    const overlapMs = overlapEnd - overlapStart;
+    const overlapMs = Math.min(endMs, ptEnd) - Math.max(startMs, pt.timeMs);
     if (overlapMs <= 0) continue;
 
     if (pt.pm25 === null || !Number.isFinite(pt.pm25) || pt.pm25 < 0) {
-      return {
-        complete: false,
-        proxyUgHm3: null,
-        twaUgM3: null,
-        maxUsAqi: null,
-        hasMissingAqi: true,
-      };
+      return INCOMPLETE_INTERVAL;
     }
 
     coveredMs += overlapMs;
@@ -92,45 +117,162 @@ export function computeIntervalProxy(
   }
 
   if (coveredMs < totalRequiredMs) {
-    return {
-      complete: false,
-      proxyUgHm3: null,
-      twaUgM3: null,
-      maxUsAqi: null,
-      hasMissingAqi: true,
-    };
+    return INCOMPLETE_INTERVAL;
   }
 
-  const durationHours = totalRequiredMs / HOUR_MS;
   return {
     complete: true,
     proxyUgHm3,
-    twaUgM3: proxyUgHm3 / durationHours,
+    twaUgM3: proxyUgHm3 / (totalRequiredMs / HOUR_MS),
     maxUsAqi,
     hasMissingAqi,
   };
 }
 
-function classifyCaution(
-  maxUsAqi: number | null,
-  hasMissingAqi: boolean,
-  preference: HouseholdInputs["preference"],
-): {
-  cautionState: WalkCandidate["cautionState"];
+function buildFallbackComparison(params: {
+  status: ExposureComparison["status"];
+  reason: string;
+  baselineStartMin: number;
+  baselineEndMin: number;
+  baselineProxy: number | null;
+  baselineTwa: number | null;
+  baselineMaxUsAqi: number | null;
   cautionPrimaryIndoor: boolean;
-} {
-  if (hasMissingAqi || maxUsAqi === null) {
-    return { cautionState: "unknown_aqi", cautionPrimaryIndoor: true };
-  }
-  if (maxUsAqi >= 101) {
-    return { cautionState: "elevated_all", cautionPrimaryIndoor: true };
-  }
-  if (preference === "extra_caution" && maxUsAqi > 50) {
-    return { cautionState: "elevated_extra_caution", cautionPrimaryIndoor: true };
-  }
-  return { cautionState: "ok", cautionPrimaryIndoor: false };
+  candidate?: WalkCandidate | null;
+  allCandidatesCount?: number;
+  deltaProxy?: number | null;
+  percentLower?: number | null;
+}): ExposureComparison {
+  return {
+    status: params.status,
+    reason: params.reason,
+    baselineStartMin: params.baselineStartMin,
+    baselineEndMin: params.baselineEndMin,
+    baselineProxy: params.baselineProxy,
+    baselineTwa: params.baselineTwa,
+    baselineMaxUsAqi: params.baselineMaxUsAqi,
+    candidate: params.candidate ?? null,
+    allCandidatesCount: params.allCandidatesCount ?? 0,
+    cautionPrimaryIndoor: params.cautionPrimaryIndoor,
+    deltaProxy: params.deltaProxy ?? null,
+    percentLower: params.percentLower ?? null,
+    applied: false,
+    effectiveStartMin: params.baselineStartMin,
+    effectiveEndMin: params.baselineEndMin,
+    effectiveProxy: params.baselineProxy,
+  };
 }
 
+function scanWalkCandidates(
+  snapshot: ForecastSnapshot,
+  sortedHourly: HourlyPoint[],
+  inputs: HouseholdInputs,
+  dayOffset: 0 | 1,
+  baselineMetrics: { proxyUgHm3: number; twaUgM3: number },
+  pickupStartMs: number,
+  pickupEndMs: number,
+): CandidateScanResult {
+  const candidates: WalkCandidate[] = [];
+  let windowCountWithoutPickupOverlap = 0;
+  let skippedPastCount = 0;
+
+  for (
+    let startMin = inputs.walkWindowStartMin;
+    startMin + inputs.walkDurationMin <= inputs.walkWindowEndMin;
+    startMin += CANDIDATE_STEP_MIN
+  ) {
+    const endMin = startMin + inputs.walkDurationMin;
+    const startMs = istMinutesToUtcMs(snapshot.referenceNowMs, dayOffset, startMin);
+    const endMs = startMs + inputs.walkDurationMin * MINUTE_MS;
+
+    if (startMs < snapshot.referenceNowMs) {
+      skippedPastCount++;
+      continue;
+    }
+    if (intervalsOverlap(startMs, endMs, pickupStartMs, pickupEndMs)) {
+      continue;
+    }
+
+    windowCountWithoutPickupOverlap++;
+    const metrics = computeIntervalProxy(snapshot.hourly, startMs, endMs, sortedHourly);
+    if (!metrics.complete || metrics.proxyUgHm3 === null || metrics.twaUgM3 === null) {
+      continue;
+    }
+
+    const deltaProxy = baselineMetrics.proxyUgHm3 - metrics.proxyUgHm3;
+    const relImprovement =
+      baselineMetrics.proxyUgHm3 > 0 ? deltaProxy / baselineMetrics.proxyUgHm3 : 0;
+    const twaImprovement = baselineMetrics.twaUgM3 - metrics.twaUgM3;
+    const meetsImprovementFilter =
+      baselineMetrics.proxyUgHm3 > 0 &&
+      relImprovement >= MIN_REL_IMPROVEMENT &&
+      twaImprovement >= MIN_TWA_IMPROVEMENT_UG_M3;
+
+    const { cautionState, cautionPrimaryIndoor } = classifyCaution(
+      metrics.maxUsAqi,
+      metrics.hasMissingAqi,
+      inputs.preference,
+    );
+
+    candidates.push({
+      startMin,
+      endMin,
+      startMs,
+      endMs,
+      proxyUgHm3: metrics.proxyUgHm3,
+      twaUgM3: metrics.twaUgM3,
+      maxUsAqi: metrics.maxUsAqi,
+      hasMissingAqi: metrics.hasMissingAqi,
+      cautionState,
+      eligibleToApply: meetsImprovementFilter && !cautionPrimaryIndoor,
+      meetsImprovementFilter,
+      absShiftMin: Math.abs(startMin - inputs.walkStartMin),
+    });
+  }
+
+  candidates.sort((a, b) => {
+    if (a.proxyUgHm3 !== b.proxyUgHm3) return a.proxyUgHm3 - b.proxyUgHm3;
+    if (a.absShiftMin !== b.absShiftMin) return a.absShiftMin - b.absShiftMin;
+    return a.startMin - b.startMin;
+  });
+
+  return { candidates, windowCountWithoutPickupOverlap, skippedPastCount };
+}
+
+function selectNoCandidateReason(
+  windowCountWithoutPickupOverlap: number,
+  skippedPastCount: number,
+): string {
+  if (windowCountWithoutPickupOverlap === 0 && skippedPastCount > 0) {
+    return "All candidate windows in the chosen range are already in the past relative to the active clock.";
+  }
+  if (windowCountWithoutPickupOverlap === 0) {
+    return "All candidate slots overlap fixed school pickup or fall outside the configured window.";
+  }
+  return "Hourly PM2.5 readings are missing for the non-overlapping candidate slots in your window.";
+}
+
+function formatComparableReason(
+  best: WalkCandidate,
+  walkDurationMin: number,
+  dayOffset: 0 | 1,
+): string {
+  if (best.cautionState === "unknown_aqi") {
+    return "Lower modeled PM2.5 window is shown as evidence, but modeled US AQI is missing for that hour, so indoor or postpone stays primary.";
+  }
+  if (best.cautionState === "elevated_all") {
+    return `Lower modeled PM2.5 window is shown as evidence, but modeled US AQI reaches ${best.maxUsAqi} (>=${US_AQI_GENERAL_CAUTION}), so indoor or postpone remains the primary option.`;
+  }
+  if (best.cautionState === "elevated_extra_caution") {
+    return `With extra caution selected and modeled US AQI at ${best.maxUsAqi} (>${US_AQI_EXTRA_CAUTION}), indoor or postpone is prioritized even though PM2.5 drops.`;
+  }
+  return `Shifting to ${formatMinRangeAsIst(best.startMin, walkDurationMin, dayOffset)} avoids the higher morning PM2.5 while keeping fixed school pickup untouched.`;
+}
+
+/**
+ * Compares the household's baseline walk window against eligible alternative windows inside
+ * their flexible range while keeping fixed commitments locked and enforcing caution thresholds.
+ */
 export function buildExposureComparison(
   snapshot: ForecastSnapshot,
   inputs: HouseholdInputs,
@@ -141,7 +283,7 @@ export function buildExposureComparison(
   const baselineEndMin = inputs.walkStartMin + inputs.walkDurationMin;
 
   if (snapshot.mode === "unavailable" || snapshot.hourly.length === 0) {
-    return {
+    return buildFallbackComparison({
       status: "unknown_forecast",
       reason:
         snapshot.reason ??
@@ -151,25 +293,13 @@ export function buildExposureComparison(
       baselineProxy: null,
       baselineTwa: null,
       baselineMaxUsAqi: null,
-      candidate: null,
-      allCandidatesCount: 0,
       cautionPrimaryIndoor: true,
-      deltaProxy: null,
-      percentLower: null,
-      applied: false,
-      effectiveStartMin: baselineStartMin,
-      effectiveEndMin: baselineEndMin,
-      effectiveProxy: null,
-    };
+    });
   }
 
   const sortedHourly = normalizeSortedHourly(snapshot.hourly);
-  const baselineStartMs = istMinutesToUtcMs(
-    snapshot.referenceNowMs,
-    dayOffset,
-    baselineStartMin,
-  );
-  const baselineEndMs = baselineStartMs + inputs.walkDurationMin * 60_000;
+  const baselineStartMs = istMinutesToUtcMs(snapshot.referenceNowMs, dayOffset, baselineStartMin);
+  const baselineEndMs = baselineStartMs + inputs.walkDurationMin * MINUTE_MS;
   const baselineMetrics = computeIntervalProxy(
     snapshot.hourly,
     baselineStartMs,
@@ -182,7 +312,7 @@ export function buildExposureComparison(
     baselineMetrics.proxyUgHm3 === null ||
     baselineMetrics.twaUgM3 === null
   ) {
-    return {
+    return buildFallbackComparison({
       status: "unknown_baseline",
       reason:
         "Hourly modeled PM2.5 is missing for part or all of the baseline walk interval. Missing hours are kept unknown, never zero.",
@@ -191,27 +321,18 @@ export function buildExposureComparison(
       baselineProxy: null,
       baselineTwa: null,
       baselineMaxUsAqi: null,
-      candidate: null,
-      allCandidatesCount: 0,
       cautionPrimaryIndoor: true,
-      deltaProxy: null,
-      percentLower: null,
-      applied: false,
-      effectiveStartMin: baselineStartMin,
-      effectiveEndMin: baselineEndMin,
-      effectiveProxy: null,
-    };
+    });
   }
 
-  const pickupStartMs = istMinutesToUtcMs(
-    snapshot.referenceNowMs,
-    dayOffset,
-    inputs.pickupStartMin,
-  );
-  const pickupEndMs = pickupStartMs + inputs.pickupDurationMin * 60_000;
+  const baselineCaution = classifyCaution(
+    baselineMetrics.maxUsAqi,
+    baselineMetrics.hasMissingAqi,
+    inputs.preference,
+  ).cautionPrimaryIndoor;
 
   if (snapshot.mode === "stale") {
-    return {
+    return buildFallbackComparison({
       status: "no_candidate",
       reason:
         "Forecast is stale (>15 min old). Baseline is shown from cached data, and new timing shifts are disabled until a fresh forecast loads.",
@@ -220,146 +341,51 @@ export function buildExposureComparison(
       baselineProxy: baselineMetrics.proxyUgHm3,
       baselineTwa: baselineMetrics.twaUgM3,
       baselineMaxUsAqi: baselineMetrics.maxUsAqi,
-      candidate: null,
-      allCandidatesCount: 0,
-      cautionPrimaryIndoor:
-        baselineMetrics.hasMissingAqi ||
-        baselineMetrics.maxUsAqi === null ||
-        baselineMetrics.maxUsAqi >= 101 ||
-        (inputs.preference === "extra_caution" && baselineMetrics.maxUsAqi > 50),
-      deltaProxy: null,
-      percentLower: null,
-      applied: false,
-      effectiveStartMin: baselineStartMin,
-      effectiveEndMin: baselineEndMin,
-      effectiveProxy: baselineMetrics.proxyUgHm3,
-    };
-  }
-
-  const validCandidates: WalkCandidate[] = [];
-  let windowCountWithoutPickupOverlap = 0;
-  let skippedPastCount = 0;
-
-  for (
-    let startMin = inputs.walkWindowStartMin;
-    startMin + inputs.walkDurationMin <= inputs.walkWindowEndMin;
-    startMin += 30
-  ) {
-    const endMin = startMin + inputs.walkDurationMin;
-    const startMs = istMinutesToUtcMs(snapshot.referenceNowMs, dayOffset, startMin);
-    const endMs = startMs + inputs.walkDurationMin * 60_000;
-
-    if (startMs < snapshot.referenceNowMs) {
-      skippedPastCount++;
-      continue;
-    }
-
-    if (intervalsOverlap(startMs, endMs, pickupStartMs, pickupEndMs)) {
-      continue;
-    }
-
-    windowCountWithoutPickupOverlap++;
-
-    const metrics = computeIntervalProxy(
-      snapshot.hourly,
-      startMs,
-      endMs,
-      sortedHourly,
-    );
-    if (!metrics.complete || metrics.proxyUgHm3 === null || metrics.twaUgM3 === null) {
-      continue;
-    }
-
-    const absShiftMin = Math.abs(startMin - baselineStartMin);
-    const deltaProxy = baselineMetrics.proxyUgHm3 - metrics.proxyUgHm3;
-    const relImprovement =
-      baselineMetrics.proxyUgHm3 > 0
-        ? deltaProxy / baselineMetrics.proxyUgHm3
-        : 0;
-    const twaImprovement = baselineMetrics.twaUgM3 - metrics.twaUgM3;
-
-    const meetsImprovementFilter =
-      baselineMetrics.proxyUgHm3 > 0 &&
-      relImprovement >= MIN_REL_IMPROVEMENT &&
-      twaImprovement >= MIN_TWA_IMPROVEMENT_UG_M3;
-
-    const { cautionState, cautionPrimaryIndoor } = classifyCaution(
-      metrics.maxUsAqi,
-      metrics.hasMissingAqi,
-      inputs.preference,
-    );
-
-    validCandidates.push({
-      startMin,
-      endMin,
-      startMs,
-      endMs,
-      proxyUgHm3: metrics.proxyUgHm3,
-      twaUgM3: metrics.twaUgM3,
-      maxUsAqi: metrics.maxUsAqi,
-      hasMissingAqi: metrics.hasMissingAqi,
-      cautionState,
-      eligibleToApply: meetsImprovementFilter && !cautionPrimaryIndoor,
-      meetsImprovementFilter,
-      absShiftMin,
+      cautionPrimaryIndoor: baselineCaution,
     });
   }
 
-  validCandidates.sort((a, b) => {
-    if (a.proxyUgHm3 !== b.proxyUgHm3) return a.proxyUgHm3 - b.proxyUgHm3;
-    if (a.absShiftMin !== b.absShiftMin) return a.absShiftMin - b.absShiftMin;
-    return a.startMin - b.startMin;
-  });
+  const pickupStartMs = istMinutesToUtcMs(
+    snapshot.referenceNowMs,
+    dayOffset,
+    inputs.pickupStartMin,
+  );
+  const pickupEndMs = pickupStartMs + inputs.pickupDurationMin * MINUTE_MS;
 
-  const best = validCandidates[0] ?? null;
+  const { candidates, windowCountWithoutPickupOverlap, skippedPastCount } = scanWalkCandidates(
+    snapshot,
+    sortedHourly,
+    inputs,
+    dayOffset,
+    {
+      proxyUgHm3: baselineMetrics.proxyUgHm3,
+      twaUgM3: baselineMetrics.twaUgM3,
+    },
+    pickupStartMs,
+    pickupEndMs,
+  );
 
+  const best = candidates[0] ?? null;
   if (!best) {
-    let reason =
-      "No eligible 30-minute walk window is available in the selected afternoon range.";
-    if (windowCountWithoutPickupOverlap === 0 && skippedPastCount > 0) {
-      reason =
-        "All candidate windows in the chosen range are already in the past relative to the active clock.";
-    } else if (windowCountWithoutPickupOverlap === 0) {
-      reason =
-        "All candidate slots overlap fixed school pickup or fall outside the configured window.";
-    } else {
-      reason =
-        "Hourly PM2.5 readings are missing for the non-overlapping candidate slots in your window.";
-    }
-
-    return {
+    return buildFallbackComparison({
       status: "no_candidate",
-      reason,
+      reason: selectNoCandidateReason(windowCountWithoutPickupOverlap, skippedPastCount),
       baselineStartMin,
       baselineEndMin,
       baselineProxy: baselineMetrics.proxyUgHm3,
       baselineTwa: baselineMetrics.twaUgM3,
       baselineMaxUsAqi: baselineMetrics.maxUsAqi,
-      candidate: null,
-      allCandidatesCount: 0,
       cautionPrimaryIndoor: true,
-      deltaProxy: null,
-      percentLower: null,
-      applied: false,
-      effectiveStartMin: baselineStartMin,
-      effectiveEndMin: baselineEndMin,
-      effectiveProxy: baselineMetrics.proxyUgHm3,
-    };
+    });
   }
 
   const deltaProxy = baselineMetrics.proxyUgHm3 - best.proxyUgHm3;
   const percentLower =
-    baselineMetrics.proxyUgHm3 > 0
-      ? (deltaProxy / baselineMetrics.proxyUgHm3) * 100
-      : null;
+    baselineMetrics.proxyUgHm3 > 0 ? (deltaProxy / baselineMetrics.proxyUgHm3) * 100 : null;
 
   if (!best.meetsImprovementFilter) {
-    const windowStr = formatMinRangeAsIst(
-      best.startMin,
-      inputs.walkDurationMin,
-      dayOffset,
-    );
-    return {
+    const windowStr = formatMinRangeAsIst(best.startMin, inputs.walkDurationMin, dayOffset);
+    return buildFallbackComparison({
       status: "no_candidate",
       reason: `Lowest non-overlapping slot (${windowStr}) does not reach both the 15% and 5 ug/m3 time-weighted average difference filter, so no walk shift is recommended.`,
       baselineStartMin,
@@ -367,45 +393,29 @@ export function buildExposureComparison(
       baselineProxy: baselineMetrics.proxyUgHm3,
       baselineTwa: baselineMetrics.twaUgM3,
       baselineMaxUsAqi: baselineMetrics.maxUsAqi,
-      candidate: best,
-      allCandidatesCount: validCandidates.length,
       cautionPrimaryIndoor:
         best.cautionState !== "ok" ||
-        (baselineMetrics.maxUsAqi !== null && baselineMetrics.maxUsAqi >= 101),
+        (baselineMetrics.maxUsAqi !== null && baselineMetrics.maxUsAqi >= US_AQI_GENERAL_CAUTION),
+      candidate: best,
+      allCandidatesCount: candidates.length,
       deltaProxy,
       percentLower,
-      applied: false,
-      effectiveStartMin: baselineStartMin,
-      effectiveEndMin: baselineEndMin,
-      effectiveProxy: baselineMetrics.proxyUgHm3,
-    };
+    });
   }
 
   const cautionPrimaryIndoor = best.cautionState !== "ok";
   const applied = applyWalkShiftRequested && best.eligibleToApply;
 
-  let reason: string;
-  if (best.cautionState === "unknown_aqi") {
-    reason =
-      "Lower modeled PM2.5 window is shown as evidence, but modeled US AQI is missing for that hour, so indoor or postpone stays primary.";
-  } else if (best.cautionState === "elevated_all") {
-    reason = `Lower modeled PM2.5 window is shown as evidence, but modeled US AQI reaches ${best.maxUsAqi} (>=101), so indoor or postpone remains the primary option.`;
-  } else if (best.cautionState === "elevated_extra_caution") {
-    reason = `With extra caution selected and modeled US AQI at ${best.maxUsAqi} (>50), indoor or postpone is prioritized even though PM2.5 drops.`;
-  } else {
-    reason = `Shifting to ${formatMinRangeAsIst(best.startMin, inputs.walkDurationMin, dayOffset)} avoids the higher morning PM2.5 while keeping fixed school pickup untouched.`;
-  }
-
   return {
     status: "comparable",
-    reason,
+    reason: formatComparableReason(best, inputs.walkDurationMin, dayOffset),
     baselineStartMin,
     baselineEndMin,
     baselineProxy: baselineMetrics.proxyUgHm3,
     baselineTwa: baselineMetrics.twaUgM3,
     baselineMaxUsAqi: baselineMetrics.maxUsAqi,
     candidate: best,
-    allCandidatesCount: validCandidates.length,
+    allCandidatesCount: candidates.length,
     cautionPrimaryIndoor,
     deltaProxy,
     percentLower,

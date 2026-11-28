@@ -299,5 +299,150 @@ describe("API Route handlers", () => {
     // Insert second key and advance past ip-1 expiry -> expired bucket pruned cleanly
     expect(limiter.check("ip-2", 900).allowed).toBe(true);
     expect(limiter.check("ip-3", 1_500).allowed).toBe(true);
+    limiter.clear();
+  });
+
+  it("serves fresh cached forecast on repeat lookup, expires stale cache past 3h, and validates every Gemini edge failure", async () => {
+    const nowMs = Date.now();
+    const validSnap = {
+      ...getDelhiFixtureSnapshot("oracle"),
+      mode: "fresh" as const,
+      fetchedAtMs: nowMs,
+      validFromMs: nowMs,
+      validToMs: nowMs + 6 * 3600_000,
+    };
+    seedForecastCacheForTests("delhi", validSnap, nowMs);
+
+    // Within 15-min TTL -> returns fresh from cache cleanly without network
+    const cachedHit = await fetchCityForecast("delhi", { nowMs: nowMs + 60_000 });
+    expect(cachedHit.mode).toBe("fresh");
+
+    // GET /api/air hits fresh cache cleanly and returns 200
+    const airRes = await getAir(new NextRequest("http://localhost:3000/api/air?city=delhi"));
+    expect(airRes.status).toBe(200);
+
+    // Past 3-hour stale max age on upstream failure -> returns unavailable
+    const expiredFail = await fetchCityForecast("delhi", {
+      nowMs: nowMs + 4 * 3600_000,
+      bypassFreshCache: true,
+      fetcher: async () => new Response("err", { status: 502 }),
+    });
+    expect(expiredFail.mode).toBe("unavailable");
+
+    const cautionPlan = computeHouseholdPlan(
+      getDelhiFixtureSnapshot("high_aqi"),
+      DEFAULT_HOUSEHOLD_INPUTS,
+      { applyWalkShift: false, selectedCommuteMode: "bus", selectedIndoorActionId: null },
+    );
+
+    // Caution action must remain first
+    expect(
+      validateGeneratedBrief(
+        {
+          actionOrder: ["switch_commute_bus", "indoor_postpone_walk"],
+          reasons: [
+            {
+              actionId: "switch_commute_bus",
+              evidenceIds: ["ev_commute_co2"],
+              reasonKind: "commute_emissions",
+              explanation: "Bus lowers emissions per traveler.",
+            },
+            {
+              actionId: "indoor_postpone_walk",
+              evidenceIds: ["ev_walk_caution"],
+              reasonKind: "caution_threshold",
+              explanation: "Stay indoors under elevated pollution.",
+            },
+          ],
+        },
+        cautionPlan.factBundle,
+      ).valid,
+    ).toBe(false);
+
+    // Schema/count/duplicate/reasonKind rejection branches
+    const oraclePlan = computeHouseholdPlan(
+      getDelhiFixtureSnapshot("oracle"),
+      DEFAULT_HOUSEHOLD_INPUTS,
+      { applyWalkShift: true, selectedCommuteMode: "bus", selectedIndoorActionId: null },
+    );
+
+    expect(validateGeneratedBrief({ bad: true }, oraclePlan.factBundle).valid).toBe(false);
+    expect(
+      validateGeneratedBrief(
+        {
+          actionOrder: ["shift_walk", "shift_walk"],
+          reasons: [
+            {
+              actionId: "shift_walk",
+              evidenceIds: ["ev_walk_proxy"],
+              reasonKind: "exposure_reduction",
+              explanation: "Duplicate action order test.",
+            },
+            {
+              actionId: "shift_walk",
+              evidenceIds: ["ev_walk_proxy"],
+              reasonKind: "exposure_reduction",
+              explanation: "Duplicate reason test.",
+            },
+          ],
+        },
+        oraclePlan.factBundle,
+      ).valid,
+    ).toBe(false);
+
+    expect(
+      validateGeneratedBrief(
+        {
+          actionOrder: ["shift_walk", "use_vented_exhaust"],
+          reasons: [
+            {
+              actionId: "shift_walk",
+              evidenceIds: ["ev_walk_proxy"],
+              reasonKind: "exposure_reduction",
+              explanation: "Count mismatch validation check.",
+            },
+          ],
+        },
+        oraclePlan.factBundle,
+      ).valid,
+    ).toBe(false);
+
+    expect(
+      validateGeneratedBrief(
+        {
+          actionOrder: ["shift_walk"],
+          reasons: [
+            {
+              actionId: "shift_walk",
+              evidenceIds: ["ev_walk_proxy", "ev_walk_proxy"],
+              reasonKind: "exposure_reduction",
+              explanation: "Duplicate evidence array rejection check.",
+            },
+          ],
+        },
+        oraclePlan.factBundle,
+      ).valid,
+    ).toBe(false);
+
+    // Non-JSON / oversized / runtime exception fallbacks
+    const nonJson = await generateGroundedBrief(oraclePlan.factBundle, {
+      apiKey: "fake",
+      caller: async () => "not-json",
+    });
+    expect(nonJson.generationMode).toBe("rules");
+
+    const emptyOut = await generateGroundedBrief(oraclePlan.factBundle, {
+      apiKey: "fake",
+      caller: async () => "",
+    });
+    expect(emptyOut.generationMode).toBe("rules");
+
+    const crashedOut = await generateGroundedBrief(oraclePlan.factBundle, {
+      apiKey: "fake",
+      caller: async () => {
+        throw new Error("Upstream socket hang up");
+      },
+    });
+    expect(crashedOut.generationMode).toBe("rules");
   });
 });

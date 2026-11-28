@@ -91,34 +91,22 @@ export function computeCommuteComparison(
 
   // Pick lowest quantified available alternate if lower than baseline car
   const quantifiedAlternates = options.filter(
-    (opt) =>
-      opt.mode !== "car" &&
-      opt.available &&
-      opt.quantified &&
-      opt.roundTripKgCo2 !== null,
+    (opt) => opt.mode !== "car" && opt.available && opt.quantified && opt.roundTripKgCo2 !== null,
   );
   quantifiedAlternates.sort(
     (a, b) => (a.roundTripKgCo2 ?? Infinity) - (b.roundTripKgCo2 ?? Infinity),
   );
   const lowestAlt = quantifiedAlternates[0] ?? null;
   const recommendedEstimate =
-    lowestAlt ??
-    options.find((opt) => opt.mode !== "car" && opt.available) ??
-    null;
+    lowestAlt ?? options.find((opt) => opt.mode !== "car" && opt.available) ?? null;
 
   const selectedIsAvailable = availableSet.has(selectedModeRequested);
-  const effectiveSelectedMode: CommuteMode = selectedIsAvailable
-    ? selectedModeRequested
-    : "car";
-  const selectedEstimate =
-    options.find((opt) => opt.mode === effectiveSelectedMode) ?? options[0]!;
+  const effectiveSelectedMode: CommuteMode = selectedIsAvailable ? selectedModeRequested : "car";
+  const selectedEstimate = options.find((opt) => opt.mode === effectiveSelectedMode) ?? options[0]!;
 
   const deltaKgCo2 =
-    selectedEstimate.roundTripKgCo2 !== null
-      ? carCo2 - selectedEstimate.roundTripKgCo2
-      : null;
-  const percentChange =
-    deltaKgCo2 !== null && carCo2 > 0 ? (deltaKgCo2 / carCo2) * 100 : null;
+    selectedEstimate.roundTripKgCo2 !== null ? carCo2 - selectedEstimate.roundTripKgCo2 : null;
+  const percentChange = deltaKgCo2 !== null && carCo2 > 0 ? (deltaKgCo2 / carCo2) * 100 : null;
 
   return {
     baselineMode: "car",

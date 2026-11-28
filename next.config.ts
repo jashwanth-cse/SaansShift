@@ -26,6 +26,7 @@ const SECURITY_HEADERS = [
       "connect-src 'self'",
       "worker-src 'self'",
       "manifest-src 'self'",
+      "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",
       "frame-ancestors 'none'",

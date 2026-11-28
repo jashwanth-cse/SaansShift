@@ -1,10 +1,7 @@
 import type { HouseholdInputs, IndoorAction } from "@/domain/types";
 
 export function selectIndoorActions(
-  inputs: Pick<
-    HouseholdInputs,
-    "hasVentedExhaust" | "hasAirCleaner" | "usesIncenseOrSmoke"
-  >,
+  inputs: Pick<HouseholdInputs, "hasVentedExhaust" | "hasAirCleaner" | "usesIncenseOrSmoke">,
   outdoorElevated: boolean,
 ): { actions: IndoorAction[]; primary: IndoorAction } {
   const actions: IndoorAction[] = [];
@@ -15,10 +12,9 @@ export function selectIndoorActions(
       title: "Run outdoor-vented kitchen exhaust while cooking",
       reason:
         "Cooking generates concentrated indoor fine particles; venting directly outdoors removes particles at the source without pulling smoky outdoor air across all rooms.",
-      caveat:
-        outdoorElevated
-          ? "Avoid generic wide-open cross-ventilation while outdoor air is elevated; follow appliance instructions and keep exhaust running only during active cooking."
-          : "Follow appliance instructions and verify the hood vents outdoors rather than recirculating.",
+      caveat: outdoorElevated
+        ? "Avoid generic wide-open cross-ventilation while outdoor air is elevated; follow appliance instructions and keep exhaust running only during active cooking."
+        : "Follow appliance instructions and verify the hood vents outdoors rather than recirculating.",
       impactDirection: "Expected direction: lowers indoor cooking particle buildup",
       sourceIds: ["epa_indoor_pm", "who_personal"],
       recommended: true,
@@ -29,10 +25,9 @@ export function selectIndoorActions(
       title: "Skip indoor incense/smoke and cover pans while cooking",
       reason:
         "Without an outdoor-vented kitchen exhaust, preventing indoor combustion particles (incense, dhoop, candles, high-smoke frying) is the main lever to limit indoor PM buildup.",
-      caveat:
-        outdoorElevated
-          ? "Do not open windows broadly while outdoor modeled AQI is elevated; rely on source reduction and local official advisories."
-          : "No indoor concentration sensor is connected; this guidance reduces added indoor particle sources.",
+      caveat: outdoorElevated
+        ? "Do not open windows broadly while outdoor modeled AQI is elevated; rely on source reduction and local official advisories."
+        : "No indoor concentration sensor is connected; this guidance reduces added indoor particle sources.",
       impactDirection: "Expected direction: prevents avoidable indoor PM spikes",
       sourceIds: ["epa_indoor_pm", "who_personal"],
       recommended: true,
@@ -60,8 +55,7 @@ export function selectIndoorActions(
       title: "Pause indoor incense, dhoop, or candle burning today",
       reason:
         "Even with kitchen exhaust available, open combustion in living spaces adds fine particles directly into room air.",
-      caveat:
-        "Adopt where household routines allow; no indoor sensor reading is assumed.",
+      caveat: "Adopt where household routines allow; no indoor sensor reading is assumed.",
       impactDirection: "Expected direction: removes an added indoor PM source",
       sourceIds: ["epa_indoor_pm"],
       recommended: false,

@@ -15,7 +15,10 @@ export class MemoryRateLimiter {
     this.maxKeys = options.maxKeys ?? 512;
   }
 
-  check(key: string, nowMs: number = Date.now()): {
+  check(
+    key: string,
+    nowMs: number = Date.now(),
+  ): {
     allowed: boolean;
     remaining: number;
     retryAfterSeconds: number;

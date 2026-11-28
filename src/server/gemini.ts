@@ -131,9 +131,7 @@ export function validateGeneratedBrief(
     return { valid: false, reason: "Duplicate actionId in actionOrder" };
   }
 
-  const factActionMap = new Map(
-    factBundle.actions.map((a) => [a.actionId, a]),
-  );
+  const factActionMap = new Map(factBundle.actions.map((a) => [a.actionId, a]));
 
   for (const id of candidate.actionOrder) {
     if (!factActionMap.has(id)) {
@@ -142,10 +140,7 @@ export function validateGeneratedBrief(
   }
 
   const hasCautionConstraint = factActionMap.has("indoor_postpone_walk");
-  if (
-    hasCautionConstraint &&
-    candidate.actionOrder[0] !== "indoor_postpone_walk"
-  ) {
+  if (hasCautionConstraint && candidate.actionOrder[0] !== "indoor_postpone_walk") {
     return {
       valid: false,
       reason: "Caution constraint action must stay primary in actionOrder",
@@ -278,6 +273,41 @@ const GEMINI_RESPONSE_SCHEMA = {
   required: ["actionOrder", "reasons"],
 };
 
+const MAX_RAW_BRIEF_CHARS = 4_000;
+
+function rulesFallbackResponse(factBundle: FactBundle, fallbackReason: string): ResolvedBrief {
+  return {
+    generationMode: "rules",
+    fallbackReason,
+    brief: buildRulesBrief(factBundle),
+  };
+}
+
+async function callGeminiSdk(
+  apiKey: string,
+  modelId: string,
+  prompt: string,
+  signal: AbortSignal,
+): Promise<string> {
+  const ai = getGenAiClient(apiKey);
+  const response = await ai.models.generateContent({
+    model: modelId,
+    contents: prompt,
+    config: {
+      responseMimeType: "application/json",
+      responseSchema: GEMINI_RESPONSE_SCHEMA,
+      temperature: 0.2,
+      maxOutputTokens: 500,
+      abortSignal: signal,
+    },
+  });
+  return response.text ?? "";
+}
+
+/**
+ * Generates an action-prioritized, evidence-grounded brief using Gemini structured JSON output,
+ * enforcing strict schema/safety validation and falling back deterministically to rules.
+ */
 export async function generateGroundedBrief(
   factBundle: FactBundle,
   options: {
@@ -289,18 +319,14 @@ export async function generateGroundedBrief(
   } = {},
 ): Promise<ResolvedBrief> {
   const apiKey = options.apiKey ?? process.env.GEMINI_API_KEY?.trim() ?? "";
-  const modelId =
-    options.modelId ??
-    (process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL);
+  const modelId = options.modelId ?? (process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL);
   const timeoutMs = options.timeoutMs ?? GEMINI_TIMEOUT_MS;
 
   if (!options.caller && !apiKey) {
-    return {
-      generationMode: "rules",
-      fallbackReason:
-        "No server Gemini API key configured; showing grounded rules-based brief.",
-      brief: buildRulesBrief(factBundle),
-    };
+    return rulesFallbackResponse(
+      factBundle,
+      "No server Gemini API key configured; showing grounded rules-based brief.",
+    );
   }
 
   const prompt = buildGeminiPrompt(factBundle);
@@ -325,21 +351,7 @@ export async function generateGroundedBrief(
     try {
       const rawTextPromise = options.caller
         ? options.caller(prompt, modelId, controller.signal)
-        : (async () => {
-            const ai = getGenAiClient(apiKey);
-            const response = await ai.models.generateContent({
-              model: modelId,
-              contents: prompt,
-              config: {
-                responseMimeType: "application/json",
-                responseSchema: GEMINI_RESPONSE_SCHEMA,
-                temperature: 0.2,
-                maxOutputTokens: 500,
-                abortSignal: controller.signal,
-              },
-            });
-            return response.text ?? "";
-          })();
+        : callGeminiSdk(apiKey, modelId, prompt, controller.signal);
 
       const timeoutPromise = new Promise<never>((_, reject) => {
         controller.signal.addEventListener(
@@ -350,26 +362,21 @@ export async function generateGroundedBrief(
       });
 
       const rawText = await Promise.race([rawTextPromise, timeoutPromise]);
-
-      if (!rawText || rawText.length > 4_000) {
-        return {
-          generationMode: "rules",
-          fallbackReason:
-            "Model output was empty or oversized; showing rules-based brief.",
-          brief: buildRulesBrief(factBundle),
-        };
+      if (!rawText || rawText.length > MAX_RAW_BRIEF_CHARS) {
+        return rulesFallbackResponse(
+          factBundle,
+          "Model output was empty or oversized; showing rules-based brief.",
+        );
       }
 
       let parsedJson: unknown;
       try {
         parsedJson = JSON.parse(rawText);
       } catch {
-        return {
-          generationMode: "rules",
-          fallbackReason:
-            "Model output was not valid JSON; showing rules-based brief.",
-          brief: buildRulesBrief(factBundle),
-        };
+        return rulesFallbackResponse(
+          factBundle,
+          "Model output was not valid JSON; showing rules-based brief.",
+        );
       }
 
       const validation = validateGeneratedBrief(parsedJson, factBundle);

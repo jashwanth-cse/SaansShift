@@ -111,11 +111,11 @@ describe("End-to-end API & transport security", () => {
   });
 
   it("fails closed when Gemini output attempts XSS, URL injection, or medical guarantees", async () => {
-    const plan = computeHouseholdPlan(
-      getDelhiFixtureSnapshot("oracle"),
-      DEFAULT_HOUSEHOLD_INPUTS,
-      { applyWalkShift: true, selectedCommuteMode: "bus", selectedIndoorActionId: null },
-    );
+    const plan = computeHouseholdPlan(getDelhiFixtureSnapshot("oracle"), DEFAULT_HOUSEHOLD_INPUTS, {
+      applyWalkShift: true,
+      selectedCommuteMode: "bus",
+      selectedIndoorActionId: null,
+    });
 
     for (const hostileText of [
       "<script>alert(1)</script> Move walk today.",

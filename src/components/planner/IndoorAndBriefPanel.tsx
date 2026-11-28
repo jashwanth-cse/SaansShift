@@ -75,7 +75,11 @@ export function IndoorAndBriefPanel({
           </span>
         </div>
 
-        <h2 className="editorial-h2" style={{ marginBottom: 8 }} data-testid="primary-indoor-action">
+        <h2
+          className="editorial-h2"
+          style={{ marginBottom: 8 }}
+          data-testid="primary-indoor-action"
+        >
           {indoorDisplayTitle}
         </h2>
         <p style={{ margin: "0 0 12px", fontSize: "0.94rem", color: "var(--ink-secondary)" }}>
@@ -229,7 +233,13 @@ export function IndoorAndBriefPanel({
                   <div style={{ fontWeight: 700, fontSize: "0.92rem" }}>
                     {ACTION_TITLES[item.actionId]}
                   </div>
-                  <p style={{ margin: "3px 0 4px", fontSize: "0.88rem", color: "var(--ink-secondary)" }}>
+                  <p
+                    style={{
+                      margin: "3px 0 4px",
+                      fontSize: "0.88rem",
+                      color: "var(--ink-secondary)",
+                    }}
+                  >
                     {item.explanation}
                   </p>
                   <div className="muted-text" style={{ fontSize: "0.76rem" }}>
@@ -295,11 +305,7 @@ export function IndoorAndBriefPanel({
               <span className="muted-text" style={{ fontSize: "0.8rem" }}>
                 Private-input-free bulletin for family or residents&apos; groups.
               </span>
-              <button
-                type="button"
-                className="btn btn-small"
-                onClick={onCopyCommunityNote}
-              >
+              <button type="button" className="btn btn-small" onClick={onCopyCommunityNote}>
                 Copy community note
               </button>
             </div>
@@ -320,14 +326,21 @@ export function IndoorAndBriefPanel({
             </pre>
 
             {copyStatus === "copied" && (
-              <p role="status" className="muted-text" style={{ margin: "6px 0 0", color: "var(--teal)" }}>
+              <p
+                role="status"
+                className="muted-text"
+                style={{ margin: "6px 0 0", color: "var(--teal)" }}
+              >
                 Copied to clipboard.
               </p>
             )}
 
             {copyStatus === "fallback" && (
               <div style={{ marginTop: 8 }}>
-                <label htmlFor="community-note-fallback" style={{ fontSize: "0.8rem", fontWeight: 600 }}>
+                <label
+                  htmlFor="community-note-fallback"
+                  style={{ fontSize: "0.8rem", fontWeight: 600 }}
+                >
                   Copy manually:
                 </label>
                 <textarea

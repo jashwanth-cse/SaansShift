@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { LockIcon } from "@/components/planner/LockIcon";
+import { RoutineDisclosures } from "@/components/planner/RoutineDisclosures";
 import { formatProxyIntOrDec, formatRounded } from "@/domain/planner";
 import type {
   CommuteMode,
@@ -9,94 +10,6 @@ import type {
   FixtureVariant,
   HouseholdInputs,
 } from "@/domain/types";
-
-function minutesToTimeInput(min: number): string {
-  const clamped = Math.max(0, Math.min(1439, Math.round(min)));
-  const hh = String(Math.floor(clamped / 60)).padStart(2, "0");
-  const mm = String(clamped % 60).padStart(2, "0");
-  return `${hh}:${mm}`;
-}
-
-function timeInputToMinutes(val: string, fallback: number): number {
-  const parts = val.split(":");
-  if (parts.length !== 2) return fallback;
-  const hh = Number(parts[0]);
-  const mm = Number(parts[1]);
-  if (!Number.isInteger(hh) || !Number.isInteger(mm) || hh < 0 || hh > 23 || mm < 0 || mm > 59) {
-    return fallback;
-  }
-  return hh * 60 + mm;
-}
-
-function LockIcon() {
-  return (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 16 16"
-      fill="none"
-      aria-hidden="true"
-      style={{ flexShrink: 0 }}
-    >
-      <rect x="3" y="7" width="10" height="7" rx="1" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M5 7V5a3 3 0 0 1 6 0v2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-interface DraftNumberInputProps {
-  id: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  integerOnly?: boolean;
-  onCommit: (next: number) => void;
-}
-
-/**
- * Controlled number field that keeps a transient string draft while focused so
- * clearing digits during live editing does not immediately snap back.
- */
-function DraftNumberInput({
-  id,
-  value,
-  min,
-  max,
-  step,
-  integerOnly = false,
-  onCommit,
-}: DraftNumberInputProps) {
-  const [editingText, setEditingText] = useState<string | null>(null);
-
-  return (
-    <input
-      id={id}
-      type="number"
-      min={min}
-      max={max}
-      step={step}
-      value={editingText ?? String(value)}
-      onFocus={() => setEditingText(String(value))}
-      onBlur={() => setEditingText(null)}
-      onChange={(e) => {
-        const nextText = e.target.value;
-        setEditingText(nextText);
-        if (nextText.trim() === "") return;
-        const parsed = Number(nextText);
-        const normalized = integerOnly ? Math.round(parsed) : parsed;
-        if (
-          Number.isFinite(normalized) &&
-          (!integerOnly || Number.isInteger(normalized)) &&
-          normalized >= min &&
-          normalized <= max
-        ) {
-          onCommit(normalized);
-        }
-      }}
-    />
-  );
-}
 
 export interface RoutineLedgerProps {
   plan: ComputedPlan;
@@ -130,6 +43,10 @@ export interface RoutineLedgerProps {
   onResetPlan: () => void;
 }
 
+/**
+ * Hairline-divided routine ledger comparing baseline vs. proposed schedules across
+ * outdoor walk timing, round-trip commute emissions, and locked fixed commitments.
+ */
 export function RoutineLedger({
   plan,
   mode,
@@ -162,11 +79,13 @@ export function RoutineLedger({
   onResetPlan,
 }: RoutineLedgerProps) {
   const { exposure, commute } = plan;
+  const walkChanged = effectivePreviewingWalk || exposure.applied;
+  const commuteChanged = effectivePreviewingCommute || commute.applied;
 
   return (
     <section
       id="routine"
-      className={`routine-section ${extraClassName}`}
+      className={`routine-section ${extraClassName}`.trim()}
       aria-labelledby="routine-heading"
     >
       <div className="routine-header">
@@ -179,9 +98,7 @@ export function RoutineLedger({
       <ul className="routine-rows" data-testid="routine-timeline">
         {/* Row 1: Outdoor walk */}
         <li
-          className={`routine-row ${
-            effectivePreviewingWalk || exposure.applied ? "routine-row-changed" : ""
-          }`}
+          className={`routine-row ${walkChanged ? "routine-row-changed" : ""}`}
           data-testid="timeline-walk-row"
         >
           <div className="routine-title-block">
@@ -189,12 +106,11 @@ export function RoutineLedger({
             <span
               className="kicker"
               style={{
-                color:
-                  exposure.applied || effectivePreviewingWalk
-                    ? "var(--teal)"
-                    : exposure.cautionPrimaryIndoor
-                      ? "var(--amber)"
-                      : "var(--ink-secondary)",
+                color: walkChanged
+                  ? "var(--teal)"
+                  : exposure.cautionPrimaryIndoor
+                    ? "var(--amber)"
+                    : "var(--ink-secondary)",
               }}
             >
               {exposure.applied
@@ -210,7 +126,7 @@ export function RoutineLedger({
           </div>
 
           <div className="tabular-nums">
-            {effectivePreviewingWalk || exposure.applied ? (
+            {walkChanged ? (
               <span>
                 <span className="muted-text" style={{ textDecoration: "line-through" }}>
                   {baselineWalkRange}
@@ -223,7 +139,7 @@ export function RoutineLedger({
           </div>
 
           <div className="tabular-nums" style={{ fontSize: "0.88rem" }}>
-            {effectivePreviewingWalk || exposure.applied ? (
+            {walkChanged ? (
               <>
                 <strong>
                   {formatProxyIntOrDec(exposure.baselineProxy)} →{" "}
@@ -260,7 +176,11 @@ export function RoutineLedger({
                   </button>
                 </>
               ) : (
-                <button type="button" className="btn btn-secondary-teal btn-small" onClick={onPreviewWalk}>
+                <button
+                  type="button"
+                  className="btn btn-secondary-teal btn-small"
+                  onClick={onPreviewWalk}
+                >
                   Preview change
                 </button>
               ))}
@@ -269,21 +189,14 @@ export function RoutineLedger({
 
         {/* Row 2: Commute */}
         <li
-          className={`routine-row ${
-            effectivePreviewingCommute || commute.applied ? "routine-row-changed" : ""
-          }`}
+          className={`routine-row ${commuteChanged ? "routine-row-changed" : ""}`}
           data-testid="timeline-commute-row"
         >
           <div className="routine-title-block">
             <span className="routine-title">Commute</span>
             <span
               className="kicker"
-              style={{
-                color:
-                  commute.applied || effectivePreviewingCommute
-                    ? "var(--teal)"
-                    : "var(--ink-secondary)",
-              }}
+              style={{ color: commuteChanged ? "var(--teal)" : "var(--ink-secondary)" }}
             >
               {commute.applied
                 ? "Applied"
@@ -295,82 +208,18 @@ export function RoutineLedger({
             </span>
           </div>
 
-          <div>
-            {commute.applied ? (
-              <span>
-                <span className="muted-text">Petrol hatchback</span> →{" "}
-                <strong style={{ color: "var(--teal)" }}>{commute.selectedEstimate.label}</strong>
-              </span>
-            ) : effectivePreviewingCommute && suggestedCommuteOption ? (
-              <span>
-                <span className="muted-text">Petrol hatchback</span> →{" "}
-                <strong style={{ color: "var(--teal)" }}>{suggestedCommuteOption.label}</strong>
-              </span>
-            ) : (
-              <span>
-                Petrol hatchback ·{" "}
-                <span className="muted-text">
-                  {inputs.oneWayKm} km ({inputs.carPassengers}{" "}
-                  {inputs.carPassengers === 1 ? "occupant" : "occupants"})
-                </span>
-              </span>
-            )}
-          </div>
+          <CommuteModeCell
+            commute={commute}
+            inputs={inputs}
+            effectivePreviewingCommute={effectivePreviewingCommute}
+            suggestedCommuteOption={suggestedCommuteOption}
+          />
 
-          <div className="tabular-nums" style={{ fontSize: "0.88rem" }}>
-            {commute.applied ? (
-              commute.selectedEstimate.roundTripKgCo2 !== null && commute.deltaKgCo2 !== null ? (
-                <>
-                  <strong>
-                    {formatRounded(commute.baselineKgCo2, 2)} →{" "}
-                    {formatRounded(commute.selectedEstimate.roundTripKgCo2, 2)} kg CO₂
-                  </strong>{" "}
-                  <span className="muted-text">
-                    ({commute.deltaKgCo2 >= 0
-                      ? `${formatRounded(commute.deltaKgCo2, 2)} kg lower`
-                      : `${formatRounded(Math.abs(commute.deltaKgCo2), 2)} kg higher`}{" "}
-                    · Current plan)
-                  </span>
-                </>
-              ) : (
-                <span>{commute.selectedEstimate.qualitativeNote}</span>
-              )
-            ) : effectivePreviewingCommute && suggestedCommuteOption ? (
-              suggestedCommuteOption.roundTripKgCo2 !== null ? (
-                <>
-                  <strong>
-                    {formatRounded(commute.baselineKgCo2, 2)} →{" "}
-                    {formatRounded(suggestedCommuteOption.roundTripKgCo2, 2)} kg CO₂
-                  </strong>{" "}
-                  <span className="muted-text">
-                    ({formatRounded(
-                      commute.baselineKgCo2 - suggestedCommuteOption.roundTripKgCo2,
-                      2,
-                    )}{" "}
-                    kg lower · Previewed)
-                  </span>
-                </>
-              ) : (
-                <span>{suggestedCommuteOption.qualitativeNote}</span>
-              )
-            ) : suggestedCommuteOption && suggestedCommuteOption.roundTripKgCo2 !== null ? (
-              <span>
-                <strong>
-                  {formatRounded(commute.baselineKgCo2, 2)} →{" "}
-                  {formatRounded(suggestedCommuteOption.roundTripKgCo2, 2)} kg CO₂
-                </strong>{" "}
-                <span className="muted-text">
-                  ({formatRounded(
-                    commute.baselineKgCo2 - suggestedCommuteOption.roundTripKgCo2,
-                    2,
-                  )}{" "}
-                  kg lower via {suggestedCommuteOption.label.toLowerCase()})
-                </span>
-              </span>
-            ) : (
-              <span>{formatRounded(commute.baselineKgCo2, 2)} kg CO₂</span>
-            )}
-          </div>
+          <CommuteMetricCell
+            commute={commute}
+            effectivePreviewingCommute={effectivePreviewingCommute}
+            suggestedCommuteOption={suggestedCommuteOption}
+          />
 
           <div className="routine-actions">
             {commute.applied ? (
@@ -427,235 +276,144 @@ export function RoutineLedger({
       </ul>
 
       <div className="routine-footer">
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 20px" }}>
-          <details className="disclosure" style={{ marginTop: 0 }}>
-            <summary>Edit commute distance &amp; modes</summary>
-            <div className="disclosure-body">
-              <div className="form-grid">
-                <div className="field">
-                  <label htmlFor="one-way-km">Car one-way distance (km)</label>
-                  <DraftNumberInput
-                    id="one-way-km"
-                    min={0.5}
-                    max={200}
-                    step={0.5}
-                    value={inputs.oneWayKm}
-                    onCommit={(val) => onUpdateInputs((prev) => ({ ...prev, oneWayKm: val }))}
-                  />
-                </div>
-
-                <div className="field">
-                  <label htmlFor="car-passengers">Car occupants (incl. driver)</label>
-                  <DraftNumberInput
-                    id="car-passengers"
-                    min={1}
-                    max={6}
-                    step={1}
-                    integerOnly
-                    value={inputs.carPassengers}
-                    onCommit={(val) => onUpdateInputs((prev) => ({ ...prev, carPassengers: val }))}
-                  />
-                </div>
-
-                <div className="field">
-                  <label htmlFor="bus-one-way-km">
-                    Bus one-way km {inputs.busOneWayKm === null ? "(assumed = car)" : "(custom)"}
-                  </label>
-                  <DraftNumberInput
-                    id="bus-one-way-km"
-                    min={0.5}
-                    max={200}
-                    step={0.5}
-                    value={inputs.busOneWayKm ?? inputs.oneWayKm}
-                    onCommit={(val) => onUpdateInputs((prev) => ({ ...prev, busOneWayKm: val }))}
-                  />
-                </div>
-              </div>
-
-              <div
-                style={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: "6px 16px",
-                  marginTop: 10,
-                  alignItems: "center",
-                }}
-              >
-                <span className="kicker">Available modes:</span>
-                <label className="checkbox-row">
-                  <input
-                    type="checkbox"
-                    checked={inputs.availableModes.includes("bus")}
-                    onChange={() => onToggleAvailableMode("bus")}
-                  />
-                  Intracity bus
-                </label>
-                <label className="checkbox-row">
-                  <input
-                    type="checkbox"
-                    checked={inputs.availableModes.includes("walk")}
-                    onChange={() => onToggleAvailableMode("walk")}
-                  />
-                  Walking (0 kg CO₂)
-                </label>
-                <label className="checkbox-row">
-                  <input
-                    type="checkbox"
-                    checked={inputs.availableModes.includes("metro")}
-                    onChange={() => onToggleAvailableMode("metro")}
-                  />
-                  Metro / rail (qualitative)
-                </label>
-              </div>
-
-              {((walkOption && walkOption.available) ||
-                (metroOption && metroOption.available) ||
-                (busOption && busOption.available)) && (
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-                  {walkOption?.available && (
-                    <button
-                      type="button"
-                      className="btn btn-small"
-                      onClick={() =>
-                        onApplyCommute(commute.selectedMode === "walk" ? "car" : "walk")
-                      }
-                    >
-                      {commute.selectedMode === "walk"
-                        ? "Undo walking commute"
-                        : "Use walking commute"}
-                    </button>
-                  )}
-                  {metroOption?.available && (
-                    <button
-                      type="button"
-                      className="btn btn-small"
-                      onClick={() =>
-                        onApplyCommute(commute.selectedMode === "metro" ? "car" : "metro")
-                      }
-                    >
-                      {commute.selectedMode === "metro" ? "Undo metro" : "Use metro (qualitative)"}
-                    </button>
-                  )}
-                </div>
-              )}
-
-              <p className="muted-text" style={{ margin: "8px 0 0", fontSize: "0.78rem" }}>
-                India GHG Program operating factors (hatchback 0.130 kg CO₂/veh-km; intracity bus
-                0.015161 kg CO₂/pax-km). Lower CO₂ does not imply lower personal PM₂.₅ exposure.
-              </p>
-            </div>
-          </details>
-
-          <details className="disclosure" style={{ marginTop: 0 }}>
-            <summary>Customize walk hours, caution &amp; scenarios</summary>
-            <div className="disclosure-body">
-              <div className="form-grid">
-                {mode === "fixture" && (
-                  <div className="field">
-                    <label htmlFor="demo-scenario-select">Demo air scenario</label>
-                    <select
-                      id="demo-scenario-select"
-                      value={fixtureVariant}
-                      onChange={(e) => onSelectDemoScenario(e.target.value as FixtureVariant)}
-                    >
-                      <option value="oracle">Typical Delhi winter smog</option>
-                      <option value="high_aqi">All-day elevated AQI</option>
-                      <option value="missing_hour">Missing midday reading</option>
-                    </select>
-                  </div>
-                )}
-
-                {mode === "live" && (
-                  <div className="field">
-                    <label htmlFor="planning-day-select">Planning day</label>
-                    <select
-                      id="planning-day-select"
-                      value={dayOffset}
-                      onChange={(e) => onChangeDayOffset(Number(e.target.value) as 0 | 1)}
-                    >
-                      <option value={0}>Today (IST)</option>
-                      <option value={1}>Tomorrow (IST)</option>
-                    </select>
-                  </div>
-                )}
-
-                <div className="field">
-                  <label htmlFor="caution-profile">Caution level</label>
-                  <select
-                    id="caution-profile"
-                    value={inputs.preference}
-                    onChange={(e) =>
-                      onUpdateInputs((prev) => ({
-                        ...prev,
-                        preference: e.target.value as HouseholdInputs["preference"],
-                      }))
-                    }
-                  >
-                    <option value="general">General (indoor at US AQI ≥ 101)</option>
-                    <option value="extra_caution">Extra caution (indoor at US AQI &gt; 50)</option>
-                  </select>
-                </div>
-
-                <div className="field">
-                  <label htmlFor="walk-start">Baseline walk start</label>
-                  <input
-                    id="walk-start"
-                    type="time"
-                    value={minutesToTimeInput(inputs.walkStartMin)}
-                    onChange={(e) => {
-                      const nextMin = timeInputToMinutes(e.target.value, inputs.walkStartMin);
-                      onUpdateInputs((prev) => ({ ...prev, walkStartMin: nextMin }));
-                    }}
-                  />
-                </div>
-
-                <div className="field">
-                  <label htmlFor="walk-duration">Walk duration (min)</label>
-                  <DraftNumberInput
-                    id="walk-duration"
-                    min={15}
-                    max={180}
-                    step={15}
-                    integerOnly
-                    value={inputs.walkDurationMin}
-                    onCommit={(val) => onUpdateInputs((prev) => ({ ...prev, walkDurationMin: val }))}
-                  />
-                </div>
-
-                <div className="field">
-                  <label htmlFor="window-start">Flexible window start</label>
-                  <input
-                    id="window-start"
-                    type="time"
-                    value={minutesToTimeInput(inputs.walkWindowStartMin)}
-                    onChange={(e) => {
-                      const nextMin = timeInputToMinutes(e.target.value, inputs.walkWindowStartMin);
-                      onUpdateInputs((prev) => ({ ...prev, walkWindowStartMin: nextMin }));
-                    }}
-                  />
-                </div>
-
-                <div className="field">
-                  <label htmlFor="window-end">Flexible window end</label>
-                  <input
-                    id="window-end"
-                    type="time"
-                    value={minutesToTimeInput(inputs.walkWindowEndMin)}
-                    onChange={(e) => {
-                      const nextMin = timeInputToMinutes(e.target.value, inputs.walkWindowEndMin);
-                      onUpdateInputs((prev) => ({ ...prev, walkWindowEndMin: nextMin }));
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-          </details>
-        </div>
+        <RoutineDisclosures
+          mode={mode}
+          fixtureVariant={fixtureVariant}
+          dayOffset={dayOffset}
+          inputs={inputs}
+          selectedCommuteMode={commute.selectedMode}
+          busOption={busOption}
+          walkOption={walkOption}
+          metroOption={metroOption}
+          onApplyCommute={onApplyCommute}
+          onToggleAvailableMode={onToggleAvailableMode}
+          onUpdateInputs={onUpdateInputs}
+          onSelectDemoScenario={onSelectDemoScenario}
+          onChangeDayOffset={onChangeDayOffset}
+        />
 
         <button type="button" className="btn-link" onClick={onResetPlan}>
           Reset plan
         </button>
       </div>
     </section>
+  );
+}
+
+function CommuteModeCell({
+  commute,
+  inputs,
+  effectivePreviewingCommute,
+  suggestedCommuteOption,
+}: {
+  commute: ComputedPlan["commute"];
+  inputs: HouseholdInputs;
+  effectivePreviewingCommute: boolean;
+  suggestedCommuteOption: CommuteModeEstimate | null;
+}) {
+  if (commute.applied) {
+    return (
+      <div>
+        <span className="muted-text">Petrol hatchback</span> →{" "}
+        <strong style={{ color: "var(--teal)" }}>{commute.selectedEstimate.label}</strong>
+      </div>
+    );
+  }
+  if (effectivePreviewingCommute && suggestedCommuteOption) {
+    return (
+      <div>
+        <span className="muted-text">Petrol hatchback</span> →{" "}
+        <strong style={{ color: "var(--teal)" }}>{suggestedCommuteOption.label}</strong>
+      </div>
+    );
+  }
+  return (
+    <div>
+      Petrol hatchback ·{" "}
+      <span className="muted-text">
+        {inputs.oneWayKm} km ({inputs.carPassengers}{" "}
+        {inputs.carPassengers === 1 ? "occupant" : "occupants"})
+      </span>
+    </div>
+  );
+}
+
+function CommuteMetricCell({
+  commute,
+  effectivePreviewingCommute,
+  suggestedCommuteOption,
+}: {
+  commute: ComputedPlan["commute"];
+  effectivePreviewingCommute: boolean;
+  suggestedCommuteOption: CommuteModeEstimate | null;
+}) {
+  if (commute.applied) {
+    if (commute.selectedEstimate.roundTripKgCo2 !== null && commute.deltaKgCo2 !== null) {
+      return (
+        <div className="tabular-nums" style={{ fontSize: "0.88rem" }}>
+          <strong>
+            {formatRounded(commute.baselineKgCo2, 2)} →{" "}
+            {formatRounded(commute.selectedEstimate.roundTripKgCo2, 2)} kg CO₂
+          </strong>{" "}
+          <span className="muted-text">
+            (
+            {commute.deltaKgCo2 >= 0
+              ? `${formatRounded(commute.deltaKgCo2, 2)} kg lower`
+              : `${formatRounded(Math.abs(commute.deltaKgCo2), 2)} kg higher`}{" "}
+            · Current plan)
+          </span>
+        </div>
+      );
+    }
+    return (
+      <div className="tabular-nums" style={{ fontSize: "0.88rem" }}>
+        <span>{commute.selectedEstimate.qualitativeNote}</span>
+      </div>
+    );
+  }
+
+  if (effectivePreviewingCommute && suggestedCommuteOption) {
+    if (suggestedCommuteOption.roundTripKgCo2 !== null) {
+      return (
+        <div className="tabular-nums" style={{ fontSize: "0.88rem" }}>
+          <strong>
+            {formatRounded(commute.baselineKgCo2, 2)} →{" "}
+            {formatRounded(suggestedCommuteOption.roundTripKgCo2, 2)} kg CO₂
+          </strong>{" "}
+          <span className="muted-text">
+            ({formatRounded(commute.baselineKgCo2 - suggestedCommuteOption.roundTripKgCo2, 2)} kg
+            lower · Previewed)
+          </span>
+        </div>
+      );
+    }
+    return (
+      <div className="tabular-nums" style={{ fontSize: "0.88rem" }}>
+        <span>{suggestedCommuteOption.qualitativeNote}</span>
+      </div>
+    );
+  }
+
+  if (suggestedCommuteOption && suggestedCommuteOption.roundTripKgCo2 !== null) {
+    return (
+      <div className="tabular-nums" style={{ fontSize: "0.88rem" }}>
+        <span>
+          <strong>
+            {formatRounded(commute.baselineKgCo2, 2)} →{" "}
+            {formatRounded(suggestedCommuteOption.roundTripKgCo2, 2)} kg CO₂
+          </strong>{" "}
+          <span className="muted-text">
+            ({formatRounded(commute.baselineKgCo2 - suggestedCommuteOption.roundTripKgCo2, 2)} kg
+            lower via {suggestedCommuteOption.label.toLowerCase()})
+          </span>
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="tabular-nums" style={{ fontSize: "0.88rem" }}>
+      <span>{formatRounded(commute.baselineKgCo2, 2)} kg CO₂</span>
+    </div>
   );
 }

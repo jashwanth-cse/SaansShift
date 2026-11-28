@@ -3,7 +3,10 @@ import { SOURCES } from "@/data/sources";
 
 export default function MethodologyPage() {
   return (
-    <main className="broadsheet-shell">
+    <main className="broadsheet-shell" id="methodology-main">
+      <a href="#methodology-sections" className="skip-link">
+        Skip to methodology content
+      </a>
       <header className="app-bar">
         <div className="app-brand-wrap">
           <h1 className="app-brand">
@@ -20,7 +23,7 @@ export default function MethodologyPage() {
         </div>
       </header>
 
-      <div style={{ display: "grid", gap: 28, marginTop: 24 }}>
+      <div id="methodology-sections" style={{ display: "grid", gap: 28, marginTop: 24 }}>
         <section className="hairline-box" style={{ padding: "20px 24px" }}>
           <span className="kicker">01 · Exposure Timing</span>
           <h2 className="editorial-h2" style={{ margin: "6px 0 10px" }}>
@@ -43,8 +46,8 @@ export default function MethodologyPage() {
             <li>
               <strong>Candidate filter:</strong> Evaluates 30-minute start increments inside your
               flexible window, excluding fixed events (such as school pickup) and past hours, and
-              only proposes a shift when at least <strong>15%</strong> and{" "}
-              <strong>5 µg/m³</strong> time-weighted average improvement exist.
+              only proposes a shift when at least <strong>15%</strong> and <strong>5 µg/m³</strong>{" "}
+              time-weighted average improvement exist.
             </li>
             <li>
               <strong>Caution guard:</strong> When overlapping modeled US AQI is missing or{" "}
@@ -61,8 +64,8 @@ export default function MethodologyPage() {
             Commute Direct Operating CO₂ (kg CO₂ / traveler)
           </h2>
           <p style={{ margin: "0 0 10px" }}>
-            Round-trip direct tailpipe CO₂ per traveler uses illustrative operating factors from
-            the India GHG Program Road Transport Technical Paper (summary tables):
+            Round-trip direct tailpipe CO₂ per traveler uses illustrative operating factors from the
+            India GHG Program Road Transport Technical Paper (summary tables):
           </p>
           <ul style={{ margin: "0 0 12px", paddingLeft: 20, display: "grid", gap: 6 }}>
             <li className="tabular-nums">

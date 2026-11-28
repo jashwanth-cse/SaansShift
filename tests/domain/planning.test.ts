@@ -1,8 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_HOUSEHOLD_INPUTS, getDelhiFixtureSnapshot } from "@/data/fixtures";
+import { SOURCES } from "@/data/sources";
 import { computeCommuteComparison } from "@/domain/commute";
 import { buildExposureComparison, computeIntervalProxy } from "@/domain/exposure";
-import { computeHouseholdPlan, formatProxyIntOrDec, formatRounded } from "@/domain/planner";
+import {
+  buildRulesBrief,
+  computeHouseholdPlan,
+  formatProxyIntOrDec,
+  formatRounded,
+} from "@/domain/planner";
+import {
+  formatMinAs12h,
+  formatMinAsIst,
+  formatMinRange12h,
+  formatMinutesAsClock,
+  formatUtcAsIstClock,
+  formatUtcAsIstTimestamp,
+} from "@/domain/time";
 import type { ForecastSnapshot, HourlyPoint } from "@/domain/types";
 
 describe("Delhi fixture oracle and core math", () => {
@@ -153,7 +167,11 @@ describe("Exposure interval edge cases", () => {
     expect(missingRes.candidate).toBeNull();
 
     const oracle = getDelhiFixtureSnapshot("oracle");
-    const staleSnapshot: ForecastSnapshot = { ...oracle, mode: "stale", reason: "Cached 40 min ago" };
+    const staleSnapshot: ForecastSnapshot = {
+      ...oracle,
+      mode: "stale",
+      reason: "Cached 40 min ago",
+    };
     const staleRes = buildExposureComparison(staleSnapshot, DEFAULT_HOUSEHOLD_INPUTS, 0, true);
     expect(staleRes.applied).toBe(false);
     expect(staleRes.baselineProxy).toBe(80);
@@ -248,5 +266,88 @@ describe("Commute and indoor action rules", () => {
     expect(ids).toContain("use_vented_exhaust");
     expect(ids).toContain("consider_hepa_cleaner");
     expect(ids).toContain("reduce_indoor_combustion");
+  });
+});
+
+describe("IST/UTC time formatters, exposure edge paths, and sources catalog", () => {
+  it("formats 12h, 24h, midnight-crossing, and tomorrow windows in Asia/Kolkata", () => {
+    expect(formatMinutesAsClock(0)).toBe("00:00");
+    expect(formatMinutesAsClock(810)).toBe("13:30");
+    expect(formatMinAs12h(0)).toBe("12:00 AM");
+    expect(formatMinAs12h(720)).toBe("12:00 PM");
+    expect(formatMinRange12h(480, 30, 0)).toBe("8:00–8:30 AM");
+    expect(formatMinRange12h(690, 90, 0)).toBe("11:30 AM–1:00 PM");
+    expect(formatMinRange12h(720, 30, 1)).toContain("(Tomorrow)");
+    expect(formatMinRange12h(1410, 60, 0)).toContain("(crosses midnight)");
+    expect(formatMinAsIst(480, 0)).toBe("08:00 IST");
+    expect(formatMinAsIst(1500, 0)).toContain("(Tomorrow)");
+    expect(formatMinAsIst(3000, 0)).toContain("(+2d)");
+
+    const ts = Date.parse("2026-11-27T02:30:00Z"); // 08:00 IST
+    expect(formatUtcAsIstClock(ts)).toBe("08:00");
+    expect(formatUtcAsIstTimestamp(ts)).toContain("IST");
+    expect(formatUtcAsIstTimestamp(null)).toBe("Unavailable");
+    expect(formatRounded(null, 2)).toBe("Unknown");
+    expect(formatProxyIntOrDec(null)).toBe("Unknown");
+    expect(formatProxyIntOrDec(12.34)).toBe("12.3");
+  });
+
+  it("handles unknown baseline, unknown candidate US AQI, past slots, and pickup-blocked windows", () => {
+    const t0 = Date.parse("2026-11-27T02:30:00Z");
+    expect(computeIntervalProxy([], t0, t0).complete).toBe(false);
+    expect(
+      computeIntervalProxy([{ timeMs: t0, pm25: 50, usAqi: 70 }], t0, t0 + 7200_000).complete,
+    ).toBe(false);
+
+    const oracle = getDelhiFixtureSnapshot("oracle");
+    const unknownBase: ForecastSnapshot = {
+      ...oracle,
+      hourly: oracle.hourly.map((pt, idx) => (idx === 8 ? { ...pt, pm25: null } : pt)),
+    };
+    expect(buildExposureComparison(unknownBase, DEFAULT_HOUSEHOLD_INPUTS, 0, false).status).toBe(
+      "unknown_baseline",
+    );
+
+    const unknownCandAqi: ForecastSnapshot = {
+      ...oracle,
+      hourly: oracle.hourly.map((pt, idx) =>
+        idx >= 12 && idx <= 15 ? { ...pt, usAqi: null } : pt,
+      ),
+    };
+    const aqiRes = buildExposureComparison(unknownCandAqi, DEFAULT_HOUSEHOLD_INPUTS, 0, true);
+    expect(aqiRes.status).toBe("comparable");
+    expect(aqiRes.candidate?.cautionState).toBe("unknown_aqi");
+
+    const pastOnly = buildExposureComparison(
+      oracle,
+      { ...DEFAULT_HOUSEHOLD_INPUTS, walkWindowStartMin: 360, walkWindowEndMin: 390 },
+      0,
+      false,
+    );
+    expect(pastOnly.status).toBe("no_candidate");
+    expect(pastOnly.reason).toContain("already in the past");
+
+    const pickupOnly = buildExposureComparison(
+      oracle,
+      { ...DEFAULT_HOUSEHOLD_INPUTS, walkWindowStartMin: 810, walkWindowEndMin: 840 },
+      0,
+      false,
+    );
+    expect(pickupOnly.status).toBe("no_candidate");
+    expect(pickupOnly.reason).toContain("overlap fixed school pickup");
+  });
+
+  it("covers walking commute brief rules and verified external sources metadata", () => {
+    const snapshot = getDelhiFixtureSnapshot("oracle");
+    const walkCommutePlan = computeHouseholdPlan(
+      snapshot,
+      { ...DEFAULT_HOUSEHOLD_INPUTS, availableModes: ["car", "walk"], hasVentedExhaust: false },
+      { applyWalkShift: true, selectedCommuteMode: "walk", selectedIndoorActionId: null },
+    );
+    const rules = buildRulesBrief(walkCommutePlan.factBundle);
+    expect(rules.actionOrder).toContain("switch_commute_walk");
+    expect(walkCommutePlan.communityNote).toContain("Skip indoor");
+    expect(Object.keys(SOURCES)).toContain("open_meteo");
+    expect(Object.keys(SOURCES)).toContain("india_ghg");
   });
 });

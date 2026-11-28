@@ -10,9 +10,7 @@ import type {
  * Friday 27 Nov 2026 at 07:00 IST (01:30 UTC).
  */
 export const DELHI_FIXTURE_NOW_MS = Date.parse("2026-11-27T07:00:00+05:30");
-export const DELHI_FIXTURE_DAY_START_MS = Date.parse(
-  "2026-11-27T00:00:00+05:30",
-);
+export const DELHI_FIXTURE_DAY_START_MS = Date.parse("2026-11-27T00:00:00+05:30");
 
 export const DEFAULT_HOUSEHOLD_INPUTS: HouseholdInputs = {
   cityId: "delhi",
@@ -109,9 +107,7 @@ const MISSING_HOUR_PM25: Record<number, number | null> = {
   14: null,
 };
 
-export function getDelhiFixtureSnapshot(
-  variant: FixtureVariant = "oracle",
-): ForecastSnapshot {
+export function getDelhiFixtureSnapshot(variant: FixtureVariant = "oracle"): ForecastSnapshot {
   let hourly: HourlyPoint[];
   let reason: string;
 
@@ -121,12 +117,10 @@ export function getDelhiFixtureSnapshot(
       "Synthetic Delhi winter scenario with sustained elevated US AQI (>=101) across midday windows.";
   } else if (variant === "missing_hour") {
     hourly = buildHourlyWindow(MISSING_HOUR_PM25, ORACLE_US_AQI);
-    reason =
-      "Synthetic Delhi winter scenario with missing midday hourly PM2.5 readings.";
+    reason = "Synthetic Delhi winter scenario with missing midday hourly PM2.5 readings.";
   } else {
     hourly = buildHourlyWindow(ORACLE_PM25, ORACLE_US_AQI);
-    reason =
-      "Labeled synthetic Delhi winter weekday scenario frozen at 07:00 IST.";
+    reason = "Labeled synthetic Delhi winter weekday scenario frozen at 07:00 IST.";
   }
 
   return {

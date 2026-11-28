@@ -938,7 +938,57 @@ details.disclosure > summary {
 
 .mobile-nav-btn:focus-visible,
 .desktop-nav-link:focus-visible,
-.segmented-btn:focus-visible {
+.segmented-btn:focus-visible,
+details.disclosure summary:focus-visible {
   outline: 2px solid var(--teal);
-  outline-offset: -2px;
+  outline-offset: 2px;
+}
+
+.drawer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.drawer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.drawer-list-item {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 0.88rem;
+}
+
+@media (pointer: coarse), (max-width: 859px) {
+  .btn,
+  .btn-small,
+  .segmented-btn,
+  .select-bare,
+  .checkbox-row,
+  details.disclosure summary {
+    min-height: 44px;
+  }
+
+  .btn-link {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

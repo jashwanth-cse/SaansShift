@@ -41,11 +41,7 @@ const SelectionSchema = z
     applyWalkShift: z.boolean(),
     selectedCommuteMode: CommuteModeSchema,
     selectedIndoorActionId: z
-      .enum([
-        "use_vented_exhaust",
-        "reduce_indoor_combustion",
-        "consider_hepa_cleaner",
-      ])
+      .enum(["use_vented_exhaust", "reduce_indoor_combustion", "consider_hepa_cleaner"])
       .nullable(),
   })
   .strict();
@@ -54,7 +50,10 @@ const BriefRequestSchema = z
   .object({
     mode: z.enum(["fixture", "live"]),
     fixtureVariant: z.enum(["oracle", "high_aqi", "missing_hour"]).optional().default("oracle"),
-    dayOffset: z.union([z.literal(0), z.literal(1)]).optional().default(0),
+    dayOffset: z
+      .union([z.literal(0), z.literal(1)])
+      .optional()
+      .default(0),
     draftRevision: z.number().int().min(0).max(1_000_000).optional().default(0),
     forecastVersion: z.string().max(160).optional(),
     inputs: HouseholdInputsSchema,
@@ -67,10 +66,7 @@ const MAX_BRIEF_BODY_BYTES = 16_384;
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const secFetchSite = request.headers.get("sec-fetch-site")?.toLowerCase();
   if (secFetchSite === "cross-site") {
-    return NextResponse.json(
-      { error: "Cross-site requests are not permitted." },
-      { status: 403 },
-    );
+    return NextResponse.json({ error: "Cross-site requests are not permitted." }, { status: 403 });
   }
 
   const contentType = request.headers.get("content-type");
@@ -121,10 +117,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   const parsed = BriefRequestSchema.safeParse(parsedJson);
   if (!parsed.success) {
-    return NextResponse.json(
-      { error: "Invalid household planning parameters" },
-      { status: 400 },
-    );
+    return NextResponse.json({ error: "Invalid household planning parameters" }, { status: 400 });
   }
 
   const { mode, fixtureVariant, dayOffset, draftRevision, forecastVersion, inputs, selection } =
@@ -152,11 +145,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       { ...typedSelection, applyWalkShift: false },
       dayOffset,
     );
-  } else if (
-    mode === "live" &&
-    forecastVersion &&
-    forecastVersion !== snapshot.version
-  ) {
+  } else if (mode === "live" && forecastVersion && forecastVersion !== snapshot.version) {
     planChangedFromDraft = true;
     planChangeNotice =
       "Live forecast updated during brief generation; metrics reflect the latest snapshot.";

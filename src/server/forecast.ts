@@ -3,8 +3,7 @@ import { z } from "zod";
 import { CITIES } from "@/data/cities";
 import type { CityId, ForecastSnapshot, HourlyPoint } from "@/domain/types";
 
-export const OPEN_METEO_AIR_URL =
-  "https://air-quality-api.open-meteo.com/v1/air-quality";
+export const OPEN_METEO_AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality";
 export const FORECAST_TIMEOUT_MS = 4_000;
 export const FRESH_TTL_MS = 15 * 60_000; // 15 minutes
 export const STALE_MAX_AGE_MS = 3 * 3600_000; // 3 hours
@@ -26,10 +25,7 @@ interface CacheEntry {
 const forecastCache = new Map<CityId, CacheEntry>();
 const inFlightRequests = new Map<CityId, Promise<ForecastSnapshot>>();
 
-export type Fetcher = (
-  input: string | URL,
-  init?: RequestInit,
-) => Promise<Response>;
+export type Fetcher = (input: string | URL, init?: RequestInit) => Promise<Response>;
 
 export interface ForecastOptions {
   fetcher?: Fetcher;
@@ -93,13 +89,8 @@ export function normalizeOpenMeteoPayload(
     hourly.push({
       timeMs,
       pm25:
-        typeof rawPm25 === "number" && Number.isFinite(rawPm25) && rawPm25 >= 0
-          ? rawPm25
-          : null,
-      usAqi:
-        typeof rawAqi === "number" && Number.isFinite(rawAqi) && rawAqi >= 0
-          ? rawAqi
-          : null,
+        typeof rawPm25 === "number" && Number.isFinite(rawPm25) && rawPm25 >= 0 ? rawPm25 : null,
+      usAqi: typeof rawAqi === "number" && Number.isFinite(rawAqi) && rawAqi >= 0 ? rawAqi : null,
     });
   }
 
@@ -124,11 +115,7 @@ export function normalizeOpenMeteoPayload(
   };
 }
 
-function buildUnavailableSnapshot(
-  cityId: CityId,
-  nowMs: number,
-  reason: string,
-): ForecastSnapshot {
+function buildUnavailableSnapshot(cityId: CityId, nowMs: number, reason: string): ForecastSnapshot {
   const city = CITIES[cityId];
   return {
     mode: "unavailable",
@@ -170,10 +157,7 @@ function getStaleFallbackIfValid(
   return null;
 }
 
-function ipv4HttpsGet(
-  input: string | URL,
-  init?: RequestInit,
-): Promise<Response> {
+function ipv4HttpsGet(input: string | URL, init?: RequestInit): Promise<Response> {
   return new Promise((resolve, reject) => {
     const urlStr = typeof input === "string" ? input : input.toString();
     const signal = init?.signal;
@@ -191,6 +175,11 @@ function ipv4HttpsGet(
         headers: { Accept: "application/json" },
       },
       (res) => {
+        const declaredLength = Number(res.headers["content-length"] ?? "0");
+        if (Number.isFinite(declaredLength) && declaredLength > MAX_UPSTREAM_BYTES) {
+          req.destroy(new Error("Upstream forecast payload exceeded byte limit"));
+          return;
+        }
         const chunks: Buffer[] = [];
         let totalBytes = 0;
         let overflowed = false;

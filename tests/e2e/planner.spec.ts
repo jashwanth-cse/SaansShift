@@ -45,9 +45,7 @@ test.describe("SaansShift redesigned household planner", () => {
     const leadCard = page.getByTestId("lead-recommendation");
     await expect(leadCard).toContainText("Move your walk to 12:00 PM.");
     await expect(leadCard).toContainText("8:00–8:30 AM → 12:00–12:30 PM");
-    await expect(leadCard).toContainText(
-      "60% lower modeled outdoor exposure proxy for this walk.",
-    );
+    await expect(leadCard).toContainText("60% lower modeled outdoor exposure proxy for this walk.");
     await expect(page.getByTestId("lead-metric-line")).toContainText(
       "Suggested impact: 80 → 32 µg·h/m³",
     );
@@ -227,9 +225,7 @@ test.describe("SaansShift redesigned household planner", () => {
       });
     }
 
-    const axeResults = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa"])
-      .analyze();
+    const axeResults = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
     const seriousOrCritical = axeResults.violations.filter(
       (v) => v.impact === "critical" || v.impact === "serious",
     );
@@ -281,9 +277,7 @@ test.describe("SaansShift redesigned household planner", () => {
     await expect(
       page.getByRole("heading", { name: "Outdoor Exposure Proxy (µg·h/m³)" }),
     ).toBeVisible();
-    const methodologyAxe = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa"])
-      .analyze();
+    const methodologyAxe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
     expect(
       methodologyAxe.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
     ).toEqual([]);
