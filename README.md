@@ -15,17 +15,28 @@
 
 ---
 
-## Why SaansShift?
+## Chosen Vertical & Target Persona
 
-Consumer air-quality apps stop at a city-wide red AQI badge. During severe winter pollution, families don't need another static number — they need to know **what in today's schedule can actually move**, **what cannot**, and **what changes at home**, in under 10 seconds.
-
-SaansShift treats daily pollution response as a **constraint-aware before/after decision problem**:
-- **Fixed commitments stay locked:** Anchors like **School pickup (`1:30–2:00 PM IST`)** are hard constraints excluded from timing search and never moved.
-- **Flexible outdoor timing shifts safely:** Evaluates 30-minute candidate windows in deterministic TypeScript (`8:00–8:30 AM → 12:00–12:30 PM`, **`80 → 32 µg·h/m³`**, **60% lower** exposure proxy) with a **Preview → Dismiss / Apply → Undo** safety flow.
-- **Independent commute CO₂ comparison:** Compares round-trip direct emissions using India GHG Program factors (**`2.08 → 0.24 kg CO₂`** per traveler for an `8 km` solo hatchback → intracity bus switch), recalculating live as you type distance or occupants.
-- **Adaptive indoor guidance + constrained Gemini brief:** Adjusts home actions based on kitchen exhaust/HEPA/incense settings, then uses **`gemini-3.5-flash-lite`** strictly as a grounded decision editor over an inspectable `FactBundle` — with deterministic **Rules-based brief** fallback.
+- **Vertical:** **Urban Air Quality Assistant** (PromptWars Challenge 06)
+- **Persona:** Working parents and families in Indian cities (Delhi, Noida, Gurugram, Lucknow, Chennai) managing winter smog and daily household logistics one-handed on mobile without logins, clinical jargon, or time-consuming dashboards.
 
 ---
+
+## Approach & Decision Logic
+
+Consumer air-quality apps stop at a city-wide red AQI badge. SaansShift models daily pollution response as a **constraint-aware before/after decision problem**:
+
+1. **Hard Schedule Constraints Stay Locked:** Non-negotiable anchors like **School pickup (`1:30–2:00 PM IST`)** are tagged `fixed: true` and excluded from all timing searches.
+2. **Outdoor Timing Optimization (`src/domain/exposure.ts`):**
+   - Computes an ambient **PM₂.₅ exposure proxy** (`µg·h/m³ = Σ hourly modeled PM₂.₅ × overlapHours`) across exact UTC intervals displayed in `Asia/Kolkata`.
+   - Scans 30-minute candidate windows inside the user's flexible range, skips locked events and past hours, and recommends a shift only when improvement reaches at least **15%** and **5 µg/m³** time-weighted average (`8:00–8:30 AM → 12:00–12:30 PM`, **`80 → 32 µg·h/m³`**, **60% lower**), with a safe **Preview → Dismiss / Apply → Undo** loop.
+   - Enforces a **Caution Guard**: if overlapping `Modelled US AQI ≥ 101` (or `> 50` under *Extra caution*) or hourly data is missing (`Unknown`), indoor/postpone guidance stays primary.
+3. **Independent Commute Emissions (`src/domain/commute.ts`):** Calculates direct round-trip tailpipe CO₂ per traveler (`2.08 → 0.24 kg CO₂` for an `8 km` solo petrol hatchback → intracity bus swap) independently of outdoor timing, updating live as distance or occupants change.
+4. **Adaptive Home Actions & Constrained GenAI (`src/data/indoorCatalog.ts`, `src/server/gemini.ts`):** Adapts indoor steps to kitchen exhaust, HEPA cleaner, and incense inputs, then constrains **`gemini-3.5-flash-lite`** strictly as a grounded decision editor over a bounded `FactBundle` — with deterministic **Rules-based brief** fallback.
+
+---
+
+## How the Solution Works
 
 ## Product Screenshots
 
@@ -176,9 +187,16 @@ tests/
 
 ---
 
-## Scientific Boundaries & Citations
+## Assumptions, Limitations & Scientific Boundaries
 
-- **Regional Ambient Grid:** Live forecasts from [Open-Meteo Air Quality API](https://open-meteo.com/en/docs/air-quality-api) (`domains=cams_global`, ~45 km CAMS ENSEMBLE). Not a street-level, neighborhood, or indoor sensor reading.
-- **AQI Distinction:** Provider `us_aqi` is explicitly labeled **Modelled US AQI** and never presented as India's official [CPCB National AQI](https://cpcb.nic.in/displaypdf.php?id=bmF0aW9uYWwtYWlyLXF1YWxpdHktaW5kZXgvQWJvdXRfQVFJLnBkZg%3D%3D).
-- **Commute Operating Factors:** [India GHG Program Road Transport Technical Paper](https://indiaghgp.org/sites/default/files/Road%20Transport%20Technical%20Paper.pdf) (`0.130 kg CO₂/vehicle-km` petrol hatchback `<1,400 cc`; `0.015161 kg CO₂/passenger-km` intracity bus).
+### Explicit Modeling Assumptions
+- **Regional ~45 km Grid Resolution:** Live forecasts from [Open-Meteo Air Quality API](https://open-meteo.com/en/docs/air-quality-api) (`domains=cams_global`) represent regional CAMS ENSEMBLE model grid cells (~45 km) — not street-level monitors, hyperlocal corridors, or indoor air concentration sensors.
+- **Exposure Timing Proxy Only:** `µg·h/m³` captures ambient concentration-time overlap across modeled hours as a relative timing comparison tool; it does not estimate inhaled dose, indoor infiltration, or individual clinical risk. Missing (`null`) hours stay `Unknown` and are never treated as zero.
+- **Modelled US AQI ≠ Official CPCB NAQI:** Provider `us_aqi` is explicitly labeled **Modelled US AQI** and never equated with India's official [CPCB National AQI](https://cpcb.nic.in/displaypdf.php?id=bmF0aW9uYWwtYWlyLXF1YWxpdHktaW5kZXgvQWJvdXRfQVFJLnBkZg%3D%3D), which uses distinct pollutant averaging windows and breakpoints.
+- **Default Commute & Bus Distance:** Intracity bus one-way distance defaults to the user's car one-way distance (labeled `(assumed = car)`) unless explicitly edited; calculations use illustrative historical operating factors from the [India GHG Program Road Transport Technical Paper](https://indiaghgp.org/sites/default/files/Road%20Transport%20Technical%20Paper.pdf) (`0.130 kg CO₂/vehicle-km` petrol hatchback `<1,400 cc`; `0.015161 kg CO₂/passenger-km` intracity bus, excluding BRTS/intercity), while rail/metro shifts remain qualitative. Lower CO₂ does not imply lower personal PM₂.₅ exposure.
+- **Candidate Search Stride & Threshold:** Flexible walk shifts evaluate 30-minute increments and trigger only above **15%** and **5 µg/m³** TWA improvement so minor forecast noise does not disrupt household routines.
+
+### Cited Sources
 - **Indoor Guidance:** [U.S. EPA Indoor Particulate Matter](https://www.epa.gov/indoor-air-quality-iaq/sources-indoor-particulate-matter-pm) & [WHO Personal Interventions](https://www.who.int/news-room/questions-and-answers/item/air-pollution-personal-interventions-and-risk-communication).
+- **Outdoor Forecast:** [Open-Meteo Air Quality API (`cams_global`)](https://open-meteo.com/en/docs/air-quality-api) & [CPCB NAQI Reference](https://cpcb.nic.in/displaypdf.php?id=bmF0aW9uYWwtYWlyLXF1YWxpdHktaW5kZXgvQWJvdXRfQVFJLnBkZg%3D%3D).
+- **Transport Factors:** [India GHG Program Road Transport Technical Paper](https://indiaghgp.org/sites/default/files/Road%20Transport%20Technical%20Paper.pdf).
