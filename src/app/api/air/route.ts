@@ -33,6 +33,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
   return NextResponse.json(snapshot, {
     status,
-    headers: { "Cache-Control": "no-store" },
+    headers: {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
   });
 }

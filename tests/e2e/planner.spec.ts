@@ -10,7 +10,13 @@ test.describe("SaansShift redesigned household planner", () => {
     const shotDir = path.join(process.cwd(), "docs", "screenshots");
     fs.mkdirSync(shotDir, { recursive: true });
 
-    await page.goto("/");
+    const response = await page.goto("/");
+    expect(response).not.toBeNull();
+    const headers = response!.headers();
+    expect(headers["x-frame-options"]).toBe("DENY");
+    expect(headers["x-content-type-options"]).toBe("nosniff");
+    expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+    expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
 
     const isMobile = testInfo.project.name === "mobile";
 

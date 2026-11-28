@@ -65,11 +65,31 @@ export class MemoryRateLimiter {
   }
 }
 
+function sanitizeClientKey(raw: string): string {
+  const cleaned = raw.replace(/[^a-zA-Z0-9.:_-]/g, "").slice(0, 64);
+  return cleaned || "local";
+}
+
+/**
+ * Extracts client IP conservatively behind reverse proxies (e.g. Cloud Run / GFE).
+ * Edge proxies append the connecting client IP to the rightmost side of X-Forwarded-For,
+ * preventing trivial client-side spoofing via prepended header values.
+ */
 export function getClientRateLimitKey(headers: Headers): string {
   const forwarded = headers.get("x-forwarded-for");
   if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
+    const parts = forwarded
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const rightmost = parts[parts.length - 1];
+    if (rightmost) {
+      return sanitizeClientKey(rightmost);
+    }
   }
-  return headers.get("x-real-ip")?.trim() || "local";
+  const realIp = headers.get("x-real-ip")?.trim();
+  if (realIp) {
+    return sanitizeClientKey(realIp);
+  }
+  return "local";
 }

@@ -245,6 +245,7 @@ describe("API Route handlers", () => {
   it("POST /api/brief returns oracle fixture plan and flags invalidated walk shift on high_aqi", async () => {
     const req = new NextRequest("http://localhost:3000/api/brief", {
       method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         mode: "fixture",
         fixtureVariant: "high_aqi",
@@ -274,6 +275,7 @@ describe("API Route handlers", () => {
   it("rejects malformed JSON (400), oversized payloads (413), and enforces rate limits with expired sweep", async () => {
     const malformedReq = new NextRequest("http://localhost:3000/api/brief", {
       method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: "{bad json",
     });
     const malformedRes = await postBrief(malformedReq);
@@ -281,6 +283,7 @@ describe("API Route handlers", () => {
 
     const oversizedReq = new NextRequest("http://localhost:3000/api/brief", {
       method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: "x".repeat(17_000),
     });
     const oversizedRes = await postBrief(oversizedReq);
