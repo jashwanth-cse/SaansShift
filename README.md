@@ -1,36 +1,119 @@
-# SaansShift — Household Air Quality Planner
+<div align="center">
 
-**Make a practical household plan on severe smog days — without medical jargon, accounts, or guesswork.**
+# SaansShift
 
-SaansShift helps urban families in India resolve real daily schedule conflicts during winter smog and elevated pollution episodes. Fixed anchors like **school pickup** stay locked while flexible outdoor activities, round-trip commute choices, and indoor smoke controls are compared cleanly against an immutable baseline.
+**A no-login, constraint-aware household air quality planner & installable PWA for Indian winter smog days.**
 
-- **Live Deployment (No Login Required):** [`https://saansshift-248987376812.asia-south1.run.app`](https://saansshift-248987376812.asia-south1.run.app)
-- **Repository:** [`https://github.com/jashwanth-cse/SaansShift`](https://github.com/jashwanth-cse/SaansShift)
-- **Video Walkthrough & Voiceover Script:** [docs/video-walkthrough-script.md](docs/video-walkthrough-script.md)
-- **Judge Guide:** [docs/judge-guide.md](docs/judge-guide.md)
+[![Live App](https://img.shields.io/badge/Live%20Demo-Cloud%20Run-0D5E56?style=for-the-badge&logo=googlecloud&logoColor=white)](https://saansshift-248987376812.asia-south1.run.app)
+[![CI](https://img.shields.io/badge/Checks-Lint%20%7C%20Typecheck%20%7C%20Vitest%20%7C%20Playwright-141918?style=for-the-badge)](.github/workflows/ci.yml)
+[![Security](https://img.shields.io/badge/npm%20audit-0%20vulnerabilities-0D5E56?style=for-the-badge)](#security--privacy-posture)
+[![Accessibility](https://img.shields.io/badge/WCAG%202.0-AA%20Verified-0D5E56?style=for-the-badge)](#verification--quality-checks)
+
+[**Launch Live App**](https://saansshift-248987376812.asia-south1.run.app) · [**30-Second Walkthrough**](#30-second-reviewer-walkthrough) · [**Architecture**](#system-architecture) · [**Security**](#security--privacy-posture) · [**Local Setup**](#local-setup)
+
+</div>
+
+---
+
+## Why SaansShift?
+
+Consumer air-quality apps stop at a city-wide red AQI badge. During severe winter pollution, families don't need another static number — they need to know **what in today's schedule can actually move**, **what cannot**, and **what changes at home**, in under 10 seconds.
+
+SaansShift treats daily pollution response as a **constraint-aware before/after decision problem**:
+- **Fixed commitments stay locked:** Anchors like **School pickup (`1:30–2:00 PM IST`)** are hard constraints excluded from timing search and never moved.
+- **Flexible outdoor timing shifts safely:** Evaluates 30-minute candidate windows in deterministic TypeScript (`8:00–8:30 AM → 12:00–12:30 PM`, **`80 → 32 µg·h/m³`**, **60% lower** exposure proxy) with a **Preview → Dismiss / Apply → Undo** safety flow.
+- **Independent commute CO₂ comparison:** Compares round-trip direct emissions using India GHG Program factors (**`2.08 → 0.24 kg CO₂`** per traveler for an `8 km` solo hatchback → intracity bus switch), recalculating live as you type distance or occupants.
+- **Adaptive indoor guidance + constrained Gemini brief:** Adjusts home actions based on kitchen exhaust/HEPA/incense settings, then uses **`gemini-3.5-flash-lite`** strictly as a grounded decision editor over an inspectable `FactBundle` — with deterministic **Rules-based brief** fallback.
+
+---
+
+## Product Screenshots
+
+### Desktop Broadsheet (`1440×900`) — Lead Decision, Hourly Chart & Routine Ledger
+
+<p align="center">
+  <img src="docs/screenshots/desktop-default.png" alt="SaansShift Desktop Broadsheet View" width="100%" />
+</p>
+
+### Mobile PWA (`390×844`) — 4-Tab Bottom Navigation (`Dispatch · Forecast · Routine · At Home`)
+
+<table>
+  <tr>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/mobile-default.png" alt="Mobile Dispatch View" width="100%" /><br />
+      <sub><strong>Dispatch</strong> — Lead walk shift &amp; compact chart</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/mobile-forecast.png" alt="Mobile Forecast View" width="100%" /><br />
+      <sub><strong>Forecast</strong> — Expanded PM₂.₅ &amp; US AQI table</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/mobile-routine.png" alt="Mobile Routine View" width="100%" /><br />
+      <sub><strong>Routine</strong> — Applied shifts &amp; Locked pickup</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/mobile-demo.png" alt="Mobile At Home Gemini View" width="100%" /><br />
+      <sub><strong>At Home</strong> — Gemini brief &amp; prompt JSON</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart LR
+  User["Parent / Reviewer Browser &amp; PWA<br/>(Desktop + 4-Tab Mobile Nav)"] -->|"GET / , /methodology , /sw.js"| NextUI["Next.js App Router UI<br/>(Modular Client Workspace + Offline Shell)"]
+  NextUI -->|"Deterministic Planning<br/>(src/domain/*)"| Domain["Pure TypeScript Engine<br/>Exposure Proxy (µg·h/m³) · Commute CO₂<br/>Fixed Anchors · Caution Guard · FactBundle"]
+  User -->|"GET /api/air?city=..."| AirAPI["/api/air Route<br/>Allowlist + Rate Limiter"]
+  AirAPI -->|"IPv4 HTTPS · 512 KB cap<br/>15m Cache / 3h Stale Fallback"| OpenMeteo["Open-Meteo API<br/>(CAMS Global ~45 km)"]
+  User -->|"POST /api/brief<br/>(CSRF + Strict Zod + 16 KB Cap)"| BriefAPI["/api/brief Route<br/>Recomputes Server-Side FactBundle"]
+  BriefAPI -->|"JSON Schema Prompt<br/>SHA-256 Cache + 8s Timeout"| Gemini["Google Gemini API<br/>(gemini-3.5-flash-lite)"]
+  Gemini -->|"validateGeneratedBrief()<br/>No Digits / Claims / Scope Leak"| Guard{"Valid?"}
+  Guard -->|"Yes"| BriefOut["Gemini Brief + evidenceIds"]
+  Guard -->|"No / Timeout / No Key"| RulesFallback["Deterministic Rules-Based Brief<br/>(Same Verified FactBundle)"]
+```
+
+---
+
+## Dynamic Data vs. Labeled Synthetic Scenarios
+
+SaansShift never hides static mocks behind a "live" badge:
+
+| Mode | Source & Behavior | Provenance Label in UI |
+| --- | --- | --- |
+| **Live Forecast (`Live`)** | Real-time hourly `pm2_5` & `us_aqi` fetched server-side from **Open-Meteo (`domains=cams_global`, ~45 km)** across **Delhi, Noida, Gurugram, Lucknow, and Chennai**, cached 15 min with up to 3h stale-snapshot fallback and an explicit `Unavailable` error state. | `Live CAMS` / `Stale forecast` / `Unavailable` |
+| **Synthetic Scenarios (`Demo`)** | Deterministic 24-hour Delhi profiles (`oracle`, `high_aqi`, `missing_hour`) kept intentionally for offline evaluation, reproducible `80 → 32 µg·h/m³` verification, and edge-case testing. | `Demo (synthetic)` |
+| **All Calculations (`src/domain/*`)** | Recomputed live from current user inputs (`walkStartMin`, `walkDurationMin`, `walkWindowStartMin/EndMin`, `oneWayKm`, `busOneWayKm`, `carPassengers`, `preference`, `hasVentedExhaust`, `hasAirCleaner`, `usesIncenseOrSmoke`) and selected forecast hours. | Updated immediately on every input change |
+| **Grounded Brief (`POST /api/brief`)** | Dynamically calls **`gemini-3.5-flash-lite`** on the live server-recomputed `FactBundle` (inspectable on screen under **"Prompt & fact bundle sent to Gemini"**). Falls back cleanly to deterministic **Rules-based brief** only when `GEMINI_API_KEY` is omitted, upstream times out, or output fails safety validation. | `Gemini brief (gemini-3.5-flash-lite)` / `Rules-based brief` |
 
 ---
 
 ## 30-Second Reviewer Walkthrough
 
-1. **Open `/` (Cold Launch, No Login):** The app loads immediately in **Demo (synthetic)** mode (`Dispatch` view) showing the top lead recommendation: **"Move your walk to 12:00 PM."** (`8:00–8:30 AM → 12:00–12:30 PM`, **80 → 32 µg·h/m³**, **60% lower** modeled outdoor exposure proxy) alongside the compact hourly PM₂.₅ chart.
-2. **Preview, Dismiss, Apply & Undo Safely:** Click **Preview change →** to highlight the shifted window on the chart and routine row, test **Dismiss preview**, then click **Preview change →** and **Apply change**. Note **"School pickup stays at 1:30 PM"** (`Locked`).
-3. **Mobile Bottom Navigation & PWA (`< 860 px`):** On mobile viewports (or when installed as a PWA via `/manifest.webmanifest`), switch seamlessly between **Dispatch**, **Forecast** (expanded hourly PM₂.₅ & US AQI table), **Routine**, and **At Home**.
-4. **Independent Commute Math & Live Input Editing:** In **Routine**, preview and apply **Commute** to compare an `8 km` solo petrol hatchback round trip against intracity bus (**2.08 → 0.24 kg CO₂**, **1.84 kg lower per traveler per round trip**). Undo either walk or commute independently. Open **Edit commute distance & modes** and type `12` in **Car one-way distance (km)** to watch CO₂ recalculate live (`3.12 → 0.36 kg CO₂`).
-5. **At Home & Grounded Gemini Brief:** In **At Home**, toggle **Outdoor-vented kitchen exhaust available** to watch indoor guidance switch from **Run vented kitchen exhaust** to **Skip indoor smoke and cover pans**. Open **Prompt & fact bundle sent to Gemini**, then click **Explain my plan** to run grounded ranking with **`gemini-3.5-flash-lite`** (or **Rules-based brief** fallback when no key is configured). Expand **Community note & evidence details** to copy a private-input-free bulletin.
-6. **Live Data & Failure Modes:** Switch the header from **Demo** to **Live** for Open-Meteo `cams_global` hourly forecasts (Delhi, Noida, Gurugram, Lucknow, Chennai), or open **Customize walk hours, caution & scenarios** → **All-day elevated AQI** to inspect the caution-first state.
+1. **Open `/` (No Login):** Loads in **Demo (synthetic)** mode (`Dispatch` view) with **"Move your walk to 12:00 PM."** (`8:00–8:30 AM → 12:00–12:30 PM`, **80 → 32 µg·h/m³**, **60% lower**), `"School pickup stays at 1:30 PM"`, and highlighted hourly bars.
+2. **Preview → Dismiss → Apply → Undo:** Click **Preview change →** to highlight the candidate slot on chart and timeline, click **Dismiss preview**, then re-preview and **Apply change**. School pickup (`1:30–2:00 PM`) stays **Locked**.
+3. **Mobile PWA Navigation (`< 860 px`):** Tap **Dispatch**, **Forecast** (expanded hourly PM₂.₅ & US AQI table), **Routine**, and **At Home**, or install as a standalone PWA via `/manifest.webmanifest`.
+4. **Live Commute Math:** In **Routine**, apply **Commute** (**2.08 → 0.24 kg CO₂**, `1.84 kg` lower). Expand **Edit commute distance & modes**, clear **Car one-way distance (km)**, and type `12` to watch live recalculation (**3.12 → 0.36 kg CO₂**). Undo walk and commute independently.
+5. **At Home & Live Gemini Proof:** Uncheck **Outdoor-vented kitchen exhaust available** (action switches to **Skip indoor smoke and cover pans**). Expand **Prompt & fact bundle sent to Gemini**, then click **Explain my plan** to inspect the dynamic `FactBundle` and **`Gemini brief (gemini-3.5-flash-lite)`** reasons with `evidenceIds`.
+6. **Live Data & Failure Modes:** Switch header to **Live** for Open-Meteo `cams_global` data, or test **All-day elevated AQI** (`high_aqi`) inside **Customize walk hours, caution & scenarios** to see the caution-first indoor state.
 
 ---
 
-## Local Setup (Zero API Keys Needed for Demo & Rules Fallback)
+## Security & Privacy Posture
 
-SaansShift works out of the box in synthetic Demo mode with deterministic Rules-based brief fallback even with no environment variables configured.
+- **HTTP Security Headers ([`next.config.ts`](next.config.ts)):** Enforces `Content-Security-Policy` (`frame-ancestors 'none'`, `default-src 'self'`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, and `Strict-Transport-Security`.
+- **CSRF, Schema & Payload Hardening ([`src/app/api/brief/route.ts`](src/app/api/brief/route.ts)):** Rejects `Sec-Fetch-Site: cross-site` (`403`), non-JSON `Content-Type` (`415`), oversized UTF-8/declared bodies `> 16 KB` (`413`), and any unknown/unexpected fields via `.strict()` Zod schemas + window bounds checks (`400`).
+- **SSRF & Spoof-Resistant Rate Limiting ([`src/app/api/air/route.ts`](src/app/api/air/route.ts), [`src/server/rate-limit.ts`](src/server/rate-limit.ts), [`src/server/forecast.ts`](src/server/forecast.ts)):** City coordinates come strictly from server-side allowlist `CITIES`; `getClientRateLimitKey` reads the rightmost proxy-appended IP in `X-Forwarded-For` with character sanitization; upstream Open-Meteo streams abort cleanly past `512 KB`.
+- **LLM Guardrails ([`src/server/gemini.ts`](src/server/gemini.ts)):** Prompts contain only bounded server-generated facts (no raw user prose); `validateGeneratedBrief` rejects HTML/scripts (`<script>`, `javascript:`), URLs, fabricated numbers, cross-scoped evidence, and clinical guarantees before rendering.
+- **Zero-Secret & Clean Dependency Posture:** `.env*` files are excluded via `.gitignore` and `.dockerignore`; `GEMINI_API_KEY` stays strictly server-side; `npm audit` reports **0 vulnerabilities** across all dependencies; community bulletins omit all private household inputs.
 
-### Prerequisites
+---
 
-- **Node.js** `>= 22.0.0` (LTS recommended) and **npm**
+## Local Setup
 
-### Install & Run Locally
+Runs out of the box in Demo mode with deterministic Rules-based fallback (no API keys required):
 
 ```bash
 git clone https://github.com/jashwanth-cse/SaansShift.git
@@ -39,18 +122,9 @@ npm ci
 npm run dev
 ```
 
-Open [`http://127.0.0.1:3000`](http://127.0.0.1:3000) in your browser.
-
-### Production Preview Locally
-
-```bash
-npm run build
-npm run start
-```
+Open [`http://127.0.0.1:3000`](http://127.0.0.1:3000).
 
 ### Environment Variables (Optional for Live Gemini Briefs)
-
-Copy `.env.example` to `.env.local` (**never commit `.env.local`**):
 
 ```bash
 cp .env.example .env.local
@@ -58,56 +132,53 @@ cp .env.example .env.local
 
 | Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |
-| `GEMINI_API_KEY` | Optional | Empty (triggers Rules fallback) | Server-only Google Gemini API key used by `POST /api/brief` |
+| `GEMINI_API_KEY` | Optional | Empty (uses `Rules-based brief`) | Server-only Google Gemini API key used by `POST /api/brief` |
 | `GEMINI_MODEL` | Optional | `gemini-3.5-flash-lite` | Gemini model ID for grounded brief ranking |
-| `FORECAST_TIMEOUT_MS` | Optional | `4000` | Upstream timeout (ms) for Open-Meteo requests |
-| `GEMINI_TIMEOUT_MS` | Optional | `8000` | Timeout (ms) before falling back to `Rules-based brief` |
-
-> **Security note:** `.env`, `.env.local`, and `.env*.local` are ignored by `.gitignore` and `.dockerignore`. API keys are strictly server-side (`src/server/gemini.ts`) and never exposed in client bundles (`NEXT_PUBLIC_*` is never used for credentials).
+| `FORECAST_TIMEOUT_MS` | Optional | `4000` | Upstream Open-Meteo timeout (ms) |
+| `GEMINI_TIMEOUT_MS` | Optional | `8000` | Gemini deadline (ms) before falling back to deterministic rules |
 
 ---
 
 ## Verification & Quality Checks
 
-Run the complete local verification suite:
-
 ```bash
-npm run lint          # ESLint + React hooks checks
-npm run typecheck     # Strict TypeScript check
-npm test              # Vitest domain math, API validation & adapter tests
-npm run build         # Next.js production bundle + /manifest.webmanifest
-npm run test:e2e      # Playwright desktop (1440x900) & mobile (390x844) + Axe WCAG 2.0 A/AA scans
-```
-
-To verify live upstream providers (`Open-Meteo CAMS Global` and optional `Gemini` key):
-
-```bash
-npm run smoke:providers
-npx tsx scripts/eval-gemini.ts
+npm run lint                  # ESLint + React hooks validation
+npm run typecheck             # Strict TypeScript compiler check
+npm test                      # Vitest domain, API, adapter, and security test suites
+npm audit --audit-level=high  # Supply-chain vulnerability check
+npm run build                 # Production Next.js build + /manifest.webmanifest
+npm run test:e2e              # Playwright desktop (1440x900) & mobile (390x844) + WCAG 2.0 AA Axe scans
+npm run smoke:providers       # Live Open-Meteo & Gemini / fallback provider smoke test
 ```
 
 ---
 
-## Architecture & Engineering Highlights
+## Project Structure & Further Docs
 
-| Directory | Responsibility |
-| --- | --- |
-| `src/domain/` | Deterministic planning (`planner.ts`), UTC/IST overlap math & singleton `Intl` formatters (`time.ts`), exposure proxy (`exposure.ts`), India GHG commute CO₂ (`commute.ts`), strict contracts (`types.ts`) |
-| `src/data/` | Allowlisted cities (`cities.ts`), labeled synthetic Delhi scenarios (`fixtures.ts`), EPA/WHO indoor source-control catalog (`indoorCatalog.ts`), cited references (`sources.ts`) |
-| `src/server/` | IPv4 Open-Meteo adapter with 512 KB response guard, 15-min cache, 3-hr stale fallback, 4s timeout, in-flight dedup (`forecast.ts`); constrained Gemini adapter with SHA-256 prompt cache, JSON schema + semantic guard (`gemini.ts`); per-IP token rate limiter with expired-bucket pruning (`rate-limit.ts`) |
-| `src/app/` | Next.js App Router pages (`/`, `/methodology`), PWA manifest (`/manifest.webmanifest`), API routes (`/api/health`, `/api/air`, `/api/brief`) with Zod schemas & HTTP security headers (`next.config.ts`) |
-| `src/components/planner/` | Modular editorial UI: `SaansShiftWorkspace.tsx`, `ForecastStrip.tsx`, `RoutineLedger.tsx`, `IndoorAndBriefPanel.tsx`, `MobileBottomNav.tsx`, `WhyThisDrawer.tsx` |
-| `public/` | Service worker (`sw.js`) for offline app-shell caching (`/`, `/methodology`, icons) with `/api/*` network pass-through + installable PNG icons |
+```text
+src/
+├── domain/          # Pure TypeScript planners, exposure proxy, CO2 math, UTC/IST time utils
+├── data/            # Allowlisted cities, synthetic benchmark scenarios, EPA/WHO catalog, sources
+├── server/          # Open-Meteo adapter, Gemini client/validator/cache, IP rate limiter
+├── app/             # Next.js App Router pages (/, /methodology, manifest.ts) & API routes
+└── components/      # Modular planner UI (Dispatch, ForecastStrip, RoutineLedger, IndoorAndBriefPanel, MobileBottomNav)
+tests/
+├── domain/          # Deterministic oracle, edge-hour, commute, and indoor action tests
+├── server/          # Adapter normalization, cache/stale fallback, and route validation tests
+├── security/        # SSRF, CSRF, strict schema, 413/415, XFF spoofing, XSS/prompt-guard tests
+└── e2e/             # Full browser desktop & mobile walkthroughs, security headers & Axe WCAG scans
+```
 
-### Deployment (Google Cloud Run)
-
-A multi-stage, non-root Node 22 [Dockerfile](Dockerfile) builds the Next.js bundle and prunes dev dependencies (`npm prune --omit=dev`) for Cloud Run (`asia-south1`, port `8080`).
+- **Judge Evaluation Path:** [docs/judge-guide.md](docs/judge-guide.md)
+- **Technical Write-Up:** [docs/technical-writeup.md](docs/technical-writeup.md)
+- **Video Recording & Voiceover Script:** [docs/video-walkthrough-script.md](docs/video-walkthrough-script.md)
+- **Antigravity Build Log:** [docs/antigravity-log.md](docs/antigravity-log.md)
 
 ---
 
-## Scientific Boundaries & Cited Sources
+## Scientific Boundaries & Citations
 
-- **Outdoor Forecast:** Open-Meteo Air Quality API (`domains=cams_global`, ~45 km CAMS ENSEMBLE regional grid). Modeled ambient grid values only — never claimed to equal street-level monitors, neighborhood sensors, or indoor concentrations.
-- **AQI Labeling:** Provider `us_aqi` is explicitly labeled **Modelled US AQI** and never equated with India's official [CPCB National AQI](https://cpcb.nic.in/displaypdf.php?id=bmF0aW9uYWwtYWlyLXF1YWxpdHktaW5kZXgvQWJvdXRfQVFJLnBkZg%3D%3D).
-- **Commute Operating Factors:** Illustrative historical operating factors from the [India GHG Program Road Transport Technical Paper](https://indiaghgp.org/sites/default/files/Road%20Transport%20Technical%20Paper.pdf) (`0.130 kg CO₂/vehicle-km` petrol hatchback `<1,400 cc`; `0.015161 kg CO₂/passenger-km` intracity bus, excluding BRTS/intercity).
-- **Indoor Interventions:** Educational source-reduction steps aligned with [U.S. EPA Indoor PM](https://www.epa.gov/indoor-air-quality-iaq/sources-indoor-particulate-matter-pm) and [WHO Personal Interventions](https://www.who.int/news-room/questions-and-answers/item/air-pollution-personal-interventions-and-risk-communication).
+- **Regional Ambient Grid:** Live forecasts from [Open-Meteo Air Quality API](https://open-meteo.com/en/docs/air-quality-api) (`domains=cams_global`, ~45 km CAMS ENSEMBLE). Not a street-level, neighborhood, or indoor sensor reading.
+- **AQI Distinction:** Provider `us_aqi` is explicitly labeled **Modelled US AQI** and never presented as India's official [CPCB National AQI](https://cpcb.nic.in/displaypdf.php?id=bmF0aW9uYWwtYWlyLXF1YWxpdHktaW5kZXgvQWJvdXRfQVFJLnBkZg%3D%3D).
+- **Commute Operating Factors:** [India GHG Program Road Transport Technical Paper](https://indiaghgp.org/sites/default/files/Road%20Transport%20Technical%20Paper.pdf) (`0.130 kg CO₂/vehicle-km` petrol hatchback `<1,400 cc`; `0.015161 kg CO₂/passenger-km` intracity bus).
+- **Indoor Guidance:** [U.S. EPA Indoor Particulate Matter](https://www.epa.gov/indoor-air-quality-iaq/sources-indoor-particulate-matter-pm) & [WHO Personal Interventions](https://www.who.int/news-room/questions-and-answers/item/air-pollution-personal-interventions-and-risk-communication).
