@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SaansShift â€” Desktop Dispatch</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['Newsreader', 'serif'],
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+          },
+          colors: {
+            paper: '#F6F2EA',
+            'paper-subtle': '#EFE9DE',
+            ink: '#141918',
+            slate: '#5C6460',
+            hairline: '#DDD5C7',
+            'hairline-dark': '#C9BFAD',
+            teal: {
+              DEFAULT: '#0D5E56',
+              hover: '#0A4A43',
+              light: '#E2ECE9'
+            },
+            amber: {
+              DEFAULT: '#B45309',
+              light: '#FEF3C7',
+              dark: '#92400E'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Tabular figures for data & alignment */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    body {
+      background-color: #F6F2EA;
+      color: #141918;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* Hairline border utility */
+    .border-hairline {
+      border-color: #DDD5C7;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-paper text-ink selection:bg-teal selection:text-white">
+
+  <!-- Main 1440px Container / Broadsheet Frame -->
+  <div class="max-w-[1440px] mx-auto min-h-screen flex flex-col px-8 lg:px-14">
+
+    <!-- 1. COMPACT EDITORIAL TOP BAR -->
+    <header class="w-full py-4 border-b border-hairline flex items-center justify-between text-xs">
+      <div class="flex items-center space-x-6">
+        <a href="#" class="font-bold text-lg tracking-tight text-ink flex items-center space-x-1">
+          <span>SaansShift</span>
+          <span class="inline-block w-1.5 h-1.5 rounded-full bg-teal mb-0.5"></span>
+        </a>
+        <span class="text-slate hidden md:inline">NCR EDITION NO. 142 Â· DISPATCH PROTOCOL</span>
+      </div>
+
+      <div class="flex items-center space-x-5">
+        <!-- City Dropdown -->
+        <div class="relative flex items-center space-x-1.5 cursor-pointer hover:text-teal font-medium text-ink">
+          <span>Delhi (NCR)</span>
+          <svg class="w-3.5 h-3.5 text-slate" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+          </svg>
+        </div>
+
+        <div class="h-3 w-px bg-hairline"></div>
+
+        <!-- Segmented Demo | Live toggle -->
+        <div class="inline-flex items-center border border-hairline p-0.5 bg-paper-subtle">
+          <button class="px-2.5 py-0.5 text-[11px] font-semibold bg-paper text-ink border border-hairline shadow-none cursor-default">Demo</button>
+          <button class="px-2.5 py-0.5 text-[11px] font-medium text-slate hover:text-ink">Live</button>
+        </div>
+
+        <!-- Subtle DEMO (SYNTHETIC) tag -->
+        <span class="px-2 py-0.5 text-[10px] tracking-wider uppercase font-semibold text-slate border border-hairline">
+          DEMO (SYNTHETIC)
+        </span>
+      </div>
+    </header>
+
+    <!-- 2. ASYMMETRIC TWO-COLUMN HERO DISPATCH -->
+    <section class="grid grid-cols-12 border-b border-hairline py-8 lg:py-10">
+      
+      <!-- Left Column (60% width = col-span-7) -->
+      <div class="col-span-12 lg:col-span-7 pr-0 lg:pr-10 flex flex-col justify-between">
+        <div>
+          <!-- Kicker -->
+          <div class="flex items-center space-x-2 text-[11px] font-semibold tracking-wider uppercase text-slate mb-3">
+            <span class="w-2 h-2 rounded-full bg-amber inline-block"></span>
+            <span>SUGGESTED Â· SYNTHETIC DELHI SCENARIO</span>
+            <span class="text-hairline-dark">/</span>
+            <span>WINTER INVERSION CYCLE</span>
+          </div>
+
+          <!-- Main Newsreader Serif Headline -->
+          <h1 class="font-serif text-4xl lg:text-[46px] leading-[1.12] text-ink font-normal tracking-tight mb-5">
+            Move your walk to 12:00 PM.
+          </h1>
+
+          <!-- Comparative Time Line -->
+          <div class="flex items-baseline space-x-3 text-lg lg:text-xl font-medium mb-4 tabular-nums">
+            <span class="text-amber line-through decoration-amber/60">8:00â€“8:30 AM</span>
+            <span class="text-slate text-base">â†’</span>
+            <span class="text-teal font-semibold text-xl lg:text-2xl">12:00â€“12:30 PM</span>
+            <span class="text-xs font-normal text-slate tracking-normal ml-2">Midday inversion lifting window</span>
+          </div>
+
+          <!-- Modeled metrics & anchor preserved note -->
+          <div class="space-y-2 mb-7">
+            <p class="text-sm text-ink leading-relaxed">
+              <span class="font-semibold text-ink">60% lower modeled outdoor exposure proxy</span>
+              <span class="text-slate tabular-nums"> (80 â†’ 32 ÂµgÂ·h/mÂ³)</span>.
+              Thermal inversion boundary layer lifts post-11:00 AM in Sector 14.
+            </p>
+            <div class="flex items-center space-x-2 text-xs text-slate">
+              <svg class="w-3.5 h-3.5 text-slate flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+              <span>School pickup stays at 1:30 PM (anchor preserved)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Solid Deep-Teal Button -->
+        <div>
+          <button class="inline-flex items-center space-x-2.5 px-6 py-2.5 bg-teal hover:bg-teal-hover text-white text-xs font-semibold tracking-wide uppercase transition-colors">
+            <span>Preview change</span>
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Right Column (40% width = col-span-5 with left hairline divider) -->
+      <div class="col-span-12 lg:col-span-5 mt-8 lg:mt-0 pl-0 lg:pl-10 border-t lg:border-t-0 lg:border-l border-hairline pt-6 lg:pt-0 flex flex-col justify-between">
+        
+        <div>
+          <!-- Right Col Header -->
+          <div class="flex items-center justify-between text-xs mb-3">
+            <span class="font-semibold uppercase tracking-wider text-ink text-[11px]">Hourly PM2.5 forecast (Âµg/mÂ³)</span>
+            <a href="#" class="text-teal hover:underline font-medium text-[11px] inline-flex items-center space-x-1">
+              <span>Hourly table</span>
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+              </svg>
+            </a>
+          </div>
+
+          <!-- Reference Threshold Legends -->
+          <div class="flex items-center justify-between text-[10px] text-slate pb-2 mb-3 border-b border-hairline/60 tabular-nums">
+            <span>Baseline High: <strong class="text-amber font-semibold">180</strong></span>
+            <span>Caution Threshold: &gt;120</span>
+            <span>Target Safe: &lt;45</span>
+          </div>
+
+          <!-- 15-Hour Bar Strip (6a - 8p) -->
+          <div class="pt-2 pb-1">
+            <div class="h-32 flex items-end justify-between gap-1 sm:gap-1.5 relative border-b border-hairline">
+              
+              <!-- 06a: 140 neutral -->
+              <div class="flex-1 flex flex-col items-center h-full justify-end group">
+                <span class="text-[9px] text-slate opacity-0 group-hover:opacity-100 transition-opacity mb-1 tabular-nums">140</span>
+                <div class="w-full bg-[#D6CEBF] transition-all" style="height: 77%;"></div>
+              </div>
+              
+              <!-- 07a: 155 neutral -->
+              <div class="flex-1 flex flex-col items-center h-full justify-end group">
+                <span class="text-[9px] text-slate opacity-0 group-hover:opacity-100 transition-opacity mb-1 tabular-nums">155</span>
+                <div class="w-full bg-[#D6CEBF] transition-all" style="height: 86%;"></div>
+              </div>
+
+              <!-- 08a: 160 AMBER HIGHLIGHT -->
+              <div class="flex-1 flex flex-col items-center h-full justify-end relative">
+                <span class="text-[10px] font-bold text-amber mb-1 tabular-nums">160</span>
+                <div class="w-full bg-amber transition-all ring-1 ring-amber" style="height: 89%;"></div>
+              </div>
+
+              <!-- 09a: 145 neutral -->
+              <div class="flex-1 flex flex-col items-center h-full justify-end group">
+                <span class="text-[9px] text-slate opacity-0 group-hover:opacity-100 transition-opacity mb-1 tabular-nums">145</span>
+                <div class="w-full bg-[#D6CEBF] transition-all" style="height: 80%;"></div>
+              </div>
+
+              <!-- 10a: 115 neutral -->
+              <div class="flex-1 flex flex-col items-center h-full justify-end group">
+                <span class="text-[9px] text-slate opacity-0 group-hover:opacity-100 transition-opacity mb-1 tabular-nums">115</span>
+                <div class="w-full bg-[#D6CEBF] transition-all" style="height: 64%;"></div>
+              </div>
+
+              <!-- 11a: 85 neutral -->
+              <div class="flex-1 flex flex-col items-center h-full justify-end group">
+                <span class="text-[9px] text-slate opacity-0 group-hover:opacity-100 transition-opacity mb-1 tabular-nums">85</span>
+                <div class="w-full bg-[#D6CEBF] transition-all" style="height: 47%;"></div>
+              </div>
+
+              <!-- 12p: 64 TEAL HIGHLIGHT -->
+              <div class="flex-1 flex flex-col items-center h-full justify-end relative">
+                <span class="text-[10px] font-bold text-teal mb-1 tabular-nums">64</span>
+                <div class="w-full bg-teal transition-all ring-1 ring-teal" style="height: 36%;"></div>
+              </div>
+
+              <!-- 01p: 70 neutral -->
+              <div class="flex-1 flex flex-col items-center h-full justify-end group">
+                <span class="text-[9px] text-slate opacity-0 group-hover:opacity-100 transition-opacity mb-1 tabular-nums">70</span>
+                <div class="w-full bg-[#D6CEBF] transition-all" style="height: 39%;"></div>
+              </div>
+
+              <!-- 02p: 80 neutral -->
+              <div class="flex-1 flex flex-col items-center h-full justify-end group">
+                <span class="text-[9px] text-slate opacity-0 group-hover:opacity-100 transition-opacity mb-1 tabular-nums">80</span>
+                <div class="w-full bg-[#D6CEBF] transition-all" style="height: 44%;"></div>
+              </div>
+
+              <!-- 03p: 92 neutral -->
+              <div class="flex-1 flex flex-col items-center h-full justify-end group">
+                <span class="text-[9px] text-slate opacity-0 group-hover:opacity-100 transition-opacity mb-1 tabular-nums">92</span>
+                <div class="w-full bg-[#D6CEBF] transition-all" style="height: 51%;"></div>
+              </div>
+
+              <!-- 04p: 105 neutral -->
+              <div class="flex-1 flex flex-col items-center h-full justify-end group">
+                <span class="text-[9px] text-slate opacity-0 group-hover:opacity-100 transition-opacity mb-1 tabular-nums">105</span>
+                <div class="w-full bg-[#D6CEBF] transition-all" style="height: 58%;"></div>
+              </div>
+
+              <!-- 05p: 125 neutral -->
+              <div class="flex-1 flex flex-col items-center h-full justify-end group">
+                <span class="text-[9px] text-slate opacity-0 group-hover:opacity-100 transition-opacity mb-1 tabular-nums">125</span>
+                <div class="w-full bg-[#D6CEBF] transition-all" style="height: 69%;"></div>
+              </div>
+
+              <!-- 06p: 150 neutral -->
+              <div class="flex-1 flex flex-col items-center h-full justify-end group">
+                <span class="text-[9px] text-slate opacity-0 group-hover:opacity-100 transition-opacity mb-1 tabular-nums">150</span>
+                <div class="w-full bg-[#D6CEBF] transition-all" style="height: 83%;"></div>
+              </div>
+
+              <!-- 07p: 168 neutral -->
+              <div class="flex-1 flex flex-col items-center h-full justify-end group">
+                <span class="text-[9px] text-slate opacity-0 group-hover:opacity-100 transition-opacity mb-1 tabular-nums">168</span>
+                <div class="w-full bg-[#D6CEBF] transition-all" style="height: 93%;"></div>
+              </div>
+
+              <!-- 08p: 180 neutral -->
+              <div class="flex-1 flex flex-col items-center h-full justify-end group">
+                <span class="text-[9px] text-slate opacity-0 group-hover:opacity-100 transition-opacity mb-1 tabular-nums">180</span>
+                <div class="w-full bg-[#D6CEBF] transition-all" style="height: 100%;"></div>
+              </div>
+            </div>
+
+            <!-- Hour Labels Below Bars -->
+            <div class="flex items-center justify-between text-[9px] font-medium text-slate pt-1.5 tabular-nums">
+              <span>06a</span>
+              <span>07a</span>
+              <span class="font-bold text-amber">08a</span>
+              <span>09a</span>
+              <span>10a</span>
+              <span>11a</span>
+              <span class="font-bold text-teal">12p</span>
+              <span>01p</span>
+              <span>02p</span>
+              <span>03p</span>
+              <span>04p</span>
+              <span>05p</span>
+              <span>06p</span>
+              <span>07p</span>
+              <span>08p</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Readout Metrics Footer -->
+        <div class="pt-4 mt-2 border-t border-hairline flex items-center justify-between text-xs tabular-nums">
+          <div class="flex items-center space-x-3">
+            <span class="text-slate">Now: <strong class="text-amber font-semibold">160 Âµg/mÂ³</strong></span>
+            <span class="text-hairline-dark">Â·</span>
+            <span class="text-slate">Suggested: <strong class="text-teal font-semibold">64 Âµg/mÂ³</strong></span>
+          </div>
+          <span class="text-[11px] text-slate">Clock: 27 Nov, 07:00 IST</span>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- 3. UNIFIED HAIRLINE-DIVIDED ROUTINE LEDGER -->
+    <section class="py-8 border-b border-hairline">
+      <!-- Section Header -->
+      <div class="flex items-center justify-between pb-4 border-b border-hairline">
+        <div class="flex items-baseline space-x-3">
+          <h2 class="font-serif text-2xl text-ink font-normal">Today's routine</h2>
+          <span class="text-xs text-slate">NCR Winter Micro-climate Schedule Dispatch</span>
+        </div>
+        <span class="text-xs uppercase tracking-wider text-slate font-medium">3 Scheduled Blocks</span>
+      </div>
+
+      <!-- Ledger Table / Rows with 1px hairlines -->
+      <div class="divide-y divide-hairline">
+        
+        <!-- Row 1: Outdoor Walk -->
+        <div class="py-4.5 grid grid-cols-12 items-center gap-4 hover:bg-paper-subtle/50 transition-colors">
+          <div class="col-span-12 md:col-span-3 flex items-center space-x-3">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber flex-shrink-0"></span>
+            <div>
+              <span class="font-semibold text-sm text-ink block">Outdoor walk</span>
+              <span class="text-[11px] uppercase tracking-wider text-amber font-medium">Shift Suggested</span>
+            </div>
+          </div>
+
+          <div class="col-span-6 md:col-span-3">
+            <span class="text-sm font-semibold tabular-nums text-slate line-through decoration-amber/70 mr-1.5">8:00â€“8:30 AM</span>
+            <span class="text-xs text-slate mr-1.5">â†’</span>
+            <span class="text-sm font-semibold tabular-nums text-teal">12:00â€“12:30 PM</span>
+          </div>
+
+          <div class="col-span-6 md:col-span-4 text-xs text-slate leading-relaxed tabular-nums">
+            <span class="text-ink font-medium">80 ÂµgÂ·h/mÂ³</span> Â· Suggested 12:00â€“12:30 PM (<span class="text-teal font-medium">32 ÂµgÂ·h/mÂ³</span>)
+            <span class="block text-[11px] text-slate/80">60% lower cumulative intake proxy</span>
+          </div>
+
+          <div class="col-span-12 md:col-span-2 flex justify-start md:justify-end">
+            <button class="px-3 py-1.5 border border-hairline hover:border-teal text-teal text-xs font-semibold tracking-wide uppercase transition-colors">
+              Preview change
+            </button>
+          </div>
+        </div>
+
+        <!-- Row 2: Commute -->
+        <div class="py-4.5 grid grid-cols-12 items-center gap-4 hover:bg-paper-subtle/50 transition-colors">
+          <div class="col-span-12 md:col-span-3 flex items-center space-x-3">
+            <span class="w-1.5 h-1.5 rounded-full bg-slate flex-shrink-0"></span>
+            <div>
+              <span class="font-semibold text-sm text-ink block">Commute</span>
+              <span class="text-[11px] uppercase tracking-wider text-slate font-medium">Route Alternative</span>
+            </div>
+          </div>
+
+          <div class="col-span-6 md:col-span-3 text-xs text-slate">
+            <span class="font-medium text-ink">Petrol hatchback</span>
+            <span class="block text-[11px] text-slate tabular-nums">8 km each way Â· Intracity Bus</span>
+          </div>
+
+          <div class="col-span-6 md:col-span-4 text-xs text-slate leading-relaxed tabular-nums">
+            <span class="line-through decoration-slate/60 text-slate">2.08</span> â†’ <span class="text-teal font-medium">0.24 kg COâ‚‚</span>
+            <span class="text-ink font-semibold ml-1">(1.84 kg lower)</span>
+            <span class="block text-[11px] text-slate/80">42 min metro/express transit route</span>
+          </div>
+
+          <div class="col-span-12 md:col-span-2 flex justify-start md:justify-end">
+            <button class="px-3 py-1.5 border border-hairline hover:border-teal text-teal text-xs font-semibold tracking-wide uppercase transition-colors">
+              Preview change
+            </button>
+          </div>
+        </div>
+
+        <!-- Row 3: School Pickup (LOCKED) -->
+        <div class="py-4.5 grid grid-cols-12 items-center gap-4 hover:bg-paper-subtle/50 transition-colors bg-paper-subtle/20">
+          <div class="col-span-12 md:col-span-3 flex items-center space-x-3">
+            <span class="w-1.5 h-1.5 rounded-full bg-slate flex-shrink-0"></span>
+            <div>
+              <span class="font-semibold text-sm text-ink block">School pickup</span>
+              <span class="text-[11px] uppercase tracking-wider text-slate font-medium">Household Anchor</span>
+            </div>
+          </div>
+
+          <div class="col-span-6 md:col-span-3 text-sm font-semibold text-ink tabular-nums">
+            1:30â€“2:00 PM
+          </div>
+
+          <div class="col-span-6 md:col-span-4 text-xs text-slate leading-relaxed flex items-center space-x-2">
+            <svg class="w-3.5 h-3.5 text-slate flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+            <span class="font-medium text-ink">Fixed commitment â€” never moved</span>
+          </div>
+
+          <div class="col-span-12 md:col-span-2 flex justify-start md:justify-end items-center">
+            <span class="inline-flex items-center space-x-1.5 text-[11px] uppercase tracking-wider font-semibold text-slate border border-hairline px-3 py-1">
+              <svg class="w-3 h-3 text-slate" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+              <span>LOCKED</span>
+            </span>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- 4. BOTTOM TWO-COLUMN EDITORIAL SPLIT (At home + Grounded plan summary) -->
+    <section class="grid grid-cols-12 py-8 border-b border-hairline gap-8 lg:gap-14">
+      
+      <!-- Left Column: At home -->
+      <div class="col-span-12 lg:col-span-6 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between text-xs mb-3">
+            <span class="font-semibold uppercase tracking-wider text-slate text-[11px]">Enclosure &amp; Indoor Environment</span>
+            <span class="text-[11px] text-slate tabular-nums">AER: 0.42 ACH</span>
+          </div>
+
+          <h3 class="font-serif text-2xl text-ink font-normal mb-2">
+            Run vented kitchen exhaust
+          </h3>
+
+          <p class="text-sm text-slate leading-relaxed mb-5">
+            Exterior fine particles breach balcony seals during late-morning air renewal windows; running the hood maintains clean positive pressure in living areas until 1:00 PM.
+          </p>
+
+          <!-- Checkbox option -->
+          <label class="flex items-start space-x-3 cursor-pointer select-none group border border-hairline p-3 hover:border-hairline-dark transition-colors">
+            <input type="checkbox" checked class="mt-0.5 h-4 w-4 rounded-none border-hairline text-teal focus:ring-0 accent-teal cursor-pointer">
+            <div class="text-xs">
+              <span class="font-semibold text-ink group-hover:text-teal transition-colors">Outdoor-vented kitchen exhaust available</span>
+              <span class="block text-slate text-[11px] mt-0.5">Calibrated against Sector 14 apartment ventilation rate profile.</span>
+            </div>
+          </label>
+        </div>
+
+        <div class="mt-6 pt-4 border-t border-hairline flex items-center justify-between text-xs text-slate tabular-nums">
+          <span>Target Indoor: <strong class="text-teal font-medium">18 Âµg/mÂ³</strong></span>
+          <span>HEPA Purifier Load: Level 2 (Eco)</span>
+        </div>
+      </div>
+
+      <!-- Right Column: Grounded plan summary -->
+      <div class="col-span-12 lg:col-span-6 border-t lg:border-t-0 lg:border-l border-hairline pt-6 lg:pt-0 lg:pl-12 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between text-xs mb-3">
+            <span class="font-semibold uppercase tracking-wider text-slate text-[11px]">Synthesis Methodology</span>
+            <span class="text-[11px] font-semibold text-teal">GEMINI 1.5 PRO SYNTHESIS</span>
+          </div>
+
+          <h3 class="font-serif text-2xl text-ink font-normal mb-2">
+            Grounded plan summary
+          </h3>
+
+          <p class="text-sm text-slate leading-relaxed mb-5">
+            Atmospheric dispersion simulation calibrated against Mandir Marg and Anand Vihar reference monitor pairs. Thermal boundary layer stability modeled with 89% forecast confidence for the 11:30â€“13:30 window.
+          </p>
+
+          <!-- Community note disclosure -->
+          <div class="border border-hairline p-3.5 bg-paper-subtle/30 text-xs text-slate leading-relaxed mb-5">
+            <div class="font-semibold text-ink mb-1 flex items-center space-x-1.5">
+              <svg class="w-3.5 h-3.5 text-slate" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span>Community Note Disclosure</span>
+            </div>
+            This shift minimizes modeled lung deposition based on ambient PM2.5 hourly decay curves. Check local hyper-local readings if visible particulate plumes are present.
+          </div>
+        </div>
+
+        <!-- Action row -->
+        <div class="pt-4 border-t border-hairline flex items-center justify-between">
+          <button class="px-4 py-2 border border-hairline hover:border-teal text-teal text-xs font-semibold tracking-wide uppercase transition-colors inline-flex items-center space-x-2">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+            </svg>
+            <span>Explain my plan</span>
+          </button>
+          <span class="text-[11px] text-slate">Updated 12m ago Â· Grid Sync Active</span>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- QUIET FOOTER -->
+    <footer class="py-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate border-hairline">
+      <div class="flex items-center space-x-6 mb-3 sm:mb-0">
+        <span>Â© 2025 SaansShift NCR Dispatch</span>
+        <a href="#" class="hover:text-ink underline decoration-hairline">Methodology &amp; sources</a>
+        <a href="#" class="hover:text-ink underline decoration-hairline">Mandir Marg Reference Monitor Sync</a>
+      </div>
+      <div class="flex items-center space-x-4">
+        <button class="hover:text-ink transition-colors">Reset plan</button>
+        <span class="text-hairline-dark">|</span>
+        <span class="text-[11px] tabular-nums">Model v3.4 Â· Synthetic Delhi Grid</span>
+      </div>
+    </footer>
+
+  </div>
+
+</body>
+</html>

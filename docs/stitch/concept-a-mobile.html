@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{width:100%;margin:0;padding:0;background-color:#fdf9f1;color:#1c1c17;}body{overscroll-behavior-y:none;font-family:'Plus Jakarta Sans',sans-serif;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { colors: { "on-primary-fixed-variant": "#005049", "on-surface-variant": "#3f4947", "on-secondary-fixed-variant": "#763300", "surface-container": "#f1ede5", "tertiary-fixed-dim": "#c0c8c3", "surface": "#fdf9f1", "outline": "#6f7977", "on-background": "#1c1c17", "inverse-surface": "#31302b", "inverse-primary": "#8ed3c9", "error-container": "#ffdad6", "outline-variant": "#bec9c6", "surface-variant": "#e6e2da", "surface-container-high": "#ece8e0", "surface-dim": "#dddad2", "primary-container": "#0d5e56", "on-surface": "#1c1c17", "on-error-container": "#93000a", "primary-fixed-dim": "#8ed3c9", "on-secondary": "#ffffff", "tertiary-fixed": "#dce4df", "tertiary": "#363e3a", "tertiary-container": "#4d5551", "secondary-fixed-dim": "#ffb68e", "primary-fixed": "#a9f0e5", "primary": "#00453e", "on-primary-container": "#8fd5ca", "surface-bright": "#fdf9f1", "on-error": "#ffffff", "surface-container-lowest": "#ffffff", "surface-tint": "#1f6961", "error": "#ba1a1a", "inverse-on-surface": "#f4f0e8", "on-tertiary": "#ffffff", "on-tertiary-fixed": "#161d1a", "on-tertiary-fixed-variant": "#414845", "on-primary-fixed": "#00201d", "on-primary": "#ffffff", "secondary-fixed": "#ffdbca", "surface-container-low": "#f7f3eb", "on-tertiary-container": "#c1c9c4", "on-secondary-container": "#682c00", "on-secondary-fixed": "#331200", "secondary-container": "#fd8a42", "secondary": "#9b4500", "surface-container-highest": "#e6e2da", "background": "#fdf9f1" }, borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, spacing: { "space-xl": "2.5rem", "space-md": "1rem", "margin-mobile": "1.25rem", "space-sm": "0.5rem", "gutter-mobile": "1rem", "space-lg": "1.5rem", "space-xs": "0.25rem", "margin": "3rem", "gutter": "1.5rem" }, fontFamily: { "body-md": ["Plus Jakarta Sans"], "display-hero-mobile": ["Newsreader"], "headline-lg": ["Newsreader"], "headline-md": ["Newsreader"], "label-caps": ["Plus Jakarta Sans"], "display-hero": ["Newsreader"], "headline-lg-mobile": ["Newsreader"], "tabular-metric-sm": ["Plus Jakarta Sans"], "body-sm": ["Plus Jakarta Sans"], "headline-sm": ["Newsreader"], "tabular-metric-lg": ["Newsreader"], "body-lg": ["Plus Jakarta Sans"] }, fontSize: { "body-md": ["15px", { "lineHeight": "22px", "fontWeight": "400" }], "display-hero-mobile": ["38px", { "lineHeight": "44px", "letterSpacing": "-0.015em", "fontWeight": "400" }], "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.015em", "fontWeight": "400" }], "headline-md": ["26px", { "lineHeight": "32px", "fontWeight": "500" }], "label-caps": ["11px", { "lineHeight": "14px", "letterSpacing": "0.08em", "fontWeight": "600" }], "display-hero": ["56px", { "lineHeight": "64px", "letterSpacing": "-0.02em", "fontWeight": "400" }], "headline-lg-mobile": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.01em", "fontWeight": "400" }], "tabular-metric-sm": ["20px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "body-sm": ["13px", { "lineHeight": "18px", "fontWeight": "400" }], "headline-sm": ["20px", { "lineHeight": "26px", "fontWeight": "500" }], "tabular-metric-lg": ["64px", { "lineHeight": "64px", "letterSpacing": "-0.03em", "fontWeight": "400" }], "body-lg": ["17px", { "lineHeight": "26px", "fontWeight": "400" }] } } } };</script><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface text-on-surface flex flex-col min-h-screen"><header class="fixed top-0 w-full z-50 pt-safe bg-surface/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="h-16 px-gutter-mobile flex items-center justify-between gap-space-xs"><div class="flex items-center gap-space-sm min-w-0"><img alt="SaansShift Logo" class="h-8 w-auto object-contain shrink-0" src="https://lh3.googleusercontent.com/aida/ALJJyrANxhZzwwcm731BcOGpWg3hHnq7V91zGiAc-tXGBPSYllrlarl89wT1D7iFQAE3h62xarmM05wvhp8YhIxtqwKcg-gCnJHjFPYngT82WgnkJOK9uh7aRS79N2j2yQ5mYPT4FUqOcQkn8GMpHJLAWphhsJ3vYkwdg559zlMmCA5dpCDlXQnmu-Rh3NGHVPMESkBwq8lC7fMg2IDft7ZYU2iqY4NsoEnRBpF6Y7f_YFz9"/><div class="flex flex-col truncate"><span class="font-headline-sm text-headline-sm text-on-surface leading-none tracking-tight">SaansShift</span><span class="font-label-caps text-label-caps uppercase text-on-surface-variant tracking-wider mt-0.5">Household Dispatch</span></div></div><div class="flex items-center gap-space-xs shrink-0"><div class="flex items-center gap-1 px-2 py-1 bg-surface-container-high text-on-surface min-h-[36px]"><span class="font-body-sm text-body-sm font-medium">Delhi (NCR)</span><span class="material-symbols-outlined text-[16px] text-on-surface-variant">expand_more</span></div><div class="flex items-center gap-1.5 px-2 py-1 bg-surface-container text-on-surface min-h-[36px]"><span class="w-1.5 h-1.5 rounded-full bg-secondary"></span><span class="font-label-caps text-label-caps uppercase font-bold text-secondary">Demo</span></div><span class="font-label-caps text-label-caps uppercase text-outline hidden sm:inline-block tracking-tight text-[9px]">Demo (synthetic)</span><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center shrink-0 ml-1"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></div></header><main class="flex flex-col relative w-full pt-16 pb-24 px-margin-mobile bg-surface min-h-screen"><div class="flex flex-col w-full">
+<!-- Broadsheet Masthead Meta Strip -->
+<section class="flex items-center justify-between py-space-sm border-b border-[#DDD5C7]">
+<div class="flex items-center gap-space-xs">
+<span class="font-label-caps text-label-caps uppercase text-on-surface-variant tracking-wider">NCR Edition No. 142</span>
+<span class="text-[#DDD5C7]">â€¢</span>
+<span class="font-label-caps text-label-caps uppercase text-on-surface-variant">Winter Inversion Cycle</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+<span class="font-label-caps text-label-caps uppercase font-bold text-secondary">Synthetic Model v3.4</span>
+</div>
+</section>
+<!-- Lead Editorial Recommendation Section -->
+<article class="flex flex-col pt-space-md pb-space-lg border-b border-[#DDD5C7]">
+<div class="flex items-center gap-space-xs mb-space-xs">
+<span class="material-symbols-outlined text-[15px] text-primary" style="font-variation-settings: 'FILL' 1;">auto_read_play</span>
+<span class="font-label-caps text-label-caps uppercase tracking-wider text-primary font-semibold">Daily Dispatch Â· Recommendation</span>
+</div>
+<h1 class="font-headline-lg-mobile text-headline-lg-mobile text-on-surface tracking-tight mb-space-sm">
+      Move your walk to 12:00 PM.
+    </h1>
+<div class="flex flex-col gap-space-xs mb-space-md">
+<!-- Exposure comparison reading -->
+<div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+<span class="font-tabular-metric-sm text-tabular-metric-sm text-on-surface">8:00â€“8:30 AM</span>
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">arrow_forward</span>
+<span class="font-tabular-metric-sm text-tabular-metric-sm text-primary font-bold">12:00â€“12:30 PM</span>
+</div>
+<!-- Impact metric line -->
+<p class="font-body-md text-body-md text-on-surface-variant">
+<span class="font-semibold text-on-surface">60% lower</span> modeled outdoor exposure proxy
+        (<span class="text-secondary font-medium">80</span>
+<span class="text-on-surface-variant">â†’</span>
+<span class="text-primary font-semibold">32 ÂµgÂ·h/mÂ³</span>).
+      </p>
+<!-- Routine constraint assurance -->
+<div class="flex items-center gap-1.5 mt-0.5">
+<span class="material-symbols-outlined text-[14px] text-on-surface-variant">lock_clock</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+          School pickup anchor preserved at <span class="font-medium text-on-surface">1:30 PM</span>.
+        </p>
+</div>
+</div>
+<!-- Primary Action -->
+<div class="mb-space-lg">
+<button class="w-full bg-primary hover:bg-[#09423C] active:bg-[#062e2a] text-on-primary py-3 px-space-md font-label-caps text-label-caps uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer" id="previewLeadShiftBtn" type="button">
+<span>Preview Walk Schedule Shift</span>
+<span class="material-symbols-outlined text-[16px]">tune</span>
+</button>
+<div class="hidden mt-2 p-2 bg-surface-container text-on-surface text-body-sm flex items-center justify-between" id="previewNotification">
+<span>Slot shifted to 12:00 PM in simulation view.</span>
+<button class="text-primary font-semibold uppercase text-[11px] underline" id="undoNotification" type="button">Reset</button>
+</div>
+</div>
+<!-- 15-Hour Atmospheric Timeline -->
+<div class="flex flex-col pt-space-xs">
+<div class="flex items-center justify-between mb-space-xs">
+<span class="font-label-caps text-label-caps uppercase text-on-surface-variant tracking-wider">PM2.5 Dispersion Curve (06:00 â€“ 20:00)</span>
+<button class="font-label-caps text-label-caps uppercase text-primary hover:underline flex items-center gap-0.5" type="button">
+          Hourly table <span class="material-symbols-outlined text-[13px]">arrow_forward</span>
+</button>
+</div>
+<!-- Minimalist Broadsheet Bar Chart -->
+<div class="w-full pt-4 pb-2">
+<!-- Particulate Ceiling Grid Labels -->
+<div class="flex justify-between items-center text-[10px] text-on-surface-variant font-label-caps mb-1 opacity-70">
+<span>HIGH 180 Âµg/mÂ³</span>
+<span class="text-secondary font-medium">Caution Threshold (&gt;120)</span>
+<span>SAFE &lt;45</span>
+</div>
+<!-- Hairline reference limit rule -->
+<div class="w-full h-px bg-[#DDD5C7] border-dashed border-t border-[#bec9c6] my-1"></div>
+<!-- 15 Hourly Bars with proportional heights -->
+<div class="flex items-end justify-between gap-1 h-28 pt-2">
+<!-- 06:00 (150) -->
+<div class="flex flex-col items-center flex-1 h-full justify-end group">
+<div class="w-full bg-[#D4CEBF] group-hover:bg-[#bec9c6] transition-colors" style="height: 78%;"></div>
+</div>
+<!-- 07:00 (158) -->
+<div class="flex flex-col items-center flex-1 h-full justify-end group">
+<div class="w-full bg-[#D4CEBF] group-hover:bg-[#bec9c6] transition-colors" style="height: 84%;"></div>
+</div>
+<!-- 08:00 (160 - CURRENT WALK - HIGHLIGHT CAUTION) -->
+<div class="flex flex-col items-center flex-1 h-full justify-end relative">
+<span class="absolute -top-6 text-[10px] font-bold text-secondary tracking-tight">160</span>
+<div class="w-full bg-secondary" style="height: 88%;"></div>
+</div>
+<!-- 09:00 (145) -->
+<div class="flex flex-col items-center flex-1 h-full justify-end group">
+<div class="w-full bg-[#D4CEBF] group-hover:bg-[#bec9c6] transition-colors" style="height: 75%;"></div>
+</div>
+<!-- 10:00 (120) -->
+<div class="flex flex-col items-center flex-1 h-full justify-end group">
+<div class="w-full bg-[#D4CEBF] group-hover:bg-[#bec9c6] transition-colors" style="height: 62%;"></div>
+</div>
+<!-- 11:00 (92) -->
+<div class="flex flex-col items-center flex-1 h-full justify-end group">
+<div class="w-full bg-[#D4CEBF] group-hover:bg-[#bec9c6] transition-colors" style="height: 48%;"></div>
+</div>
+<!-- 12:00 (64 - RECOMMENDED WALK - HIGHLIGHT TEAL) -->
+<div class="flex flex-col items-center flex-1 h-full justify-end relative">
+<span class="absolute -top-6 text-[10px] font-bold text-primary tracking-tight">64</span>
+<div class="w-full bg-primary" style="height: 33%;"></div>
+</div>
+<!-- 13:00 (68) -->
+<div class="flex flex-col items-center flex-1 h-full justify-end group">
+<div class="w-full bg-[#D4CEBF] group-hover:bg-[#bec9c6] transition-colors" style="height: 35%;"></div>
+</div>
+<!-- 14:00 (75) -->
+<div class="flex flex-col items-center flex-1 h-full justify-end group">
+<div class="w-full bg-[#D4CEBF] group-hover:bg-[#bec9c6] transition-colors" style="height: 39%;"></div>
+</div>
+<!-- 15:00 (88) -->
+<div class="flex flex-col items-center flex-1 h-full justify-end group">
+<div class="w-full bg-[#D4CEBF] group-hover:bg-[#bec9c6] transition-colors" style="height: 46%;"></div>
+</div>
+<!-- 16:00 (105) -->
+<div class="flex flex-col items-center flex-1 h-full justify-end group">
+<div class="w-full bg-[#D4CEBF] group-hover:bg-[#bec9c6] transition-colors" style="height: 55%;"></div>
+</div>
+<!-- 17:00 (130) -->
+<div class="flex flex-col items-center flex-1 h-full justify-end group">
+<div class="w-full bg-[#D4CEBF] group-hover:bg-[#bec9c6] transition-colors" style="height: 68%;"></div>
+</div>
+<!-- 18:00 (148) -->
+<div class="flex flex-col items-center flex-1 h-full justify-end group">
+<div class="w-full bg-[#D4CEBF] group-hover:bg-[#bec9c6] transition-colors" style="height: 77%;"></div>
+</div>
+<!-- 19:00 (162) -->
+<div class="flex flex-col items-center flex-1 h-full justify-end group">
+<div class="w-full bg-[#D4CEBF] group-hover:bg-[#bec9c6] transition-colors" style="height: 89%;"></div>
+</div>
+<!-- 20:00 (170) -->
+<div class="flex flex-col items-center flex-1 h-full justify-end group">
+<div class="w-full bg-[#D4CEBF] group-hover:bg-[#bec9c6] transition-colors" style="height: 94%;"></div>
+</div>
+</div>
+<!-- Baseline Baseline Axis Hairline -->
+<div class="w-full h-[1px] bg-on-surface"></div>
+<!-- Hour Ticks & Labels -->
+<div class="flex justify-between items-center text-[10px] text-on-surface-variant font-label-caps pt-1.5 uppercase">
+<span>06a</span>
+<span class="text-secondary font-bold">08a</span>
+<span>10a</span>
+<span class="text-primary font-bold">12p</span>
+<span>02p</span>
+<span>04p</span>
+<span>06p</span>
+<span>08p</span>
+</div>
+</div>
+<!-- Atmospheric context note -->
+<div class="flex items-center justify-between text-body-sm text-on-surface-variant pt-2">
+<span class="italic font-headline-sm text-[13px]">Solar solar noon mixing layer peaks ~12:30 PM.</span>
+<span class="font-tabular-metric-sm text-[12px] text-outline">Î” -96 Âµg/mÂ³</span>
+</div>
+</div>
+</article>
+<!-- Scheduled Household Routines -->
+<section class="flex flex-col py-space-md border-b border-[#DDD5C7]">
+<div class="flex items-center justify-between mb-space-sm">
+<h2 class="font-label-caps text-label-caps uppercase tracking-wider text-on-surface font-semibold">
+        Scheduled Household Routines
+      </h2>
+<span class="font-label-caps text-label-caps text-on-surface-variant">3 Active</span>
+</div>
+<!-- Routine 1: Outdoor Walk (Flagged for Shift) -->
+<div class="flex flex-col py-space-sm border-b border-[#DDD5C7]">
+<div class="flex items-start justify-between gap-space-sm">
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-secondary">directions_walk</span>
+<span class="font-headline-sm text-headline-sm text-on-surface">Morning Walk</span>
+<span class="px-1.5 py-0.5 bg-secondary text-on-secondary font-label-caps text-[9px] uppercase tracking-wider">Shift Suggested</span>
+</div>
+<div class="flex items-baseline gap-2 mt-1">
+<span class="font-tabular-metric-sm text-tabular-metric-sm line-through text-outline">8:00â€“8:30 AM</span>
+<span class="material-symbols-outlined text-[14px] text-primary">arrow_right_alt</span>
+<span class="font-tabular-metric-sm text-tabular-metric-sm text-primary font-semibold">12:00â€“12:30 PM</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+            Ground-level thermal inversion lifts post-11:00 AM in Sector 14.
+          </p>
+</div>
+<button class="shrink-0 text-on-surface hover:text-primary p-1" title="Shift details" type="button">
+<span class="material-symbols-outlined text-[20px]">swap_horiz</span>
+</button>
+</div>
+</div>
+<!-- Routine 2: Commute Modal Shift -->
+<div class="flex flex-col py-space-sm border-b border-[#DDD5C7]">
+<div class="flex items-start justify-between gap-space-sm">
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-primary">commute</span>
+<span class="font-headline-sm text-headline-sm text-on-surface">Office Transit</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface mt-1">
+            Petrol hatchback <span class="text-on-surface-variant">â†’</span> <span class="font-medium text-primary">Intracity bus</span>
+</p>
+<div class="flex items-center gap-2 mt-0.5">
+<span class="font-label-caps text-label-caps uppercase text-on-surface-variant tracking-normal">
+              2.08 â†’ <span class="text-primary font-bold">0.24 kg COâ‚‚</span>
+</span>
+<span class="text-[#DDD5C7]">â€¢</span>
+<span class="font-body-sm text-[12px] text-on-surface-variant">42 min run</span>
+</div>
+</div>
+<button class="shrink-0 bg-primary hover:bg-[#09423C] text-on-primary font-label-caps text-[10px] uppercase px-2.5 py-1.5 tracking-wider transition-colors" type="button">
+          Preview change
+        </button>
+</div>
+</div>
+<!-- Routine 3: School Pickup (Locked Anchor) -->
+<div class="flex flex-col py-space-sm">
+<div class="flex items-start justify-between gap-space-sm">
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-outline">school</span>
+<span class="font-headline-sm text-headline-sm text-on-surface">School Pickup</span>
+<div class="flex items-center gap-0.5 px-1.5 py-0.5 bg-surface-container text-on-surface-variant font-label-caps text-[9px] uppercase tracking-wider">
+<span class="material-symbols-outlined text-[11px]">lock</span>
+<span>Locked</span>
+</div>
+</div>
+<span class="font-tabular-metric-sm text-tabular-metric-sm text-on-surface mt-1">1:30â€“2:00 PM</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+            Fixed household commitment Â· Cabin air recirculation advised.
+          </p>
+</div>
+<div class="shrink-0 pt-1">
+<span class="material-symbols-outlined text-[18px] text-outline">lock_outline</span>
+</div>
+</div>
+</div>
+</section>
+<!-- At Home: Indoor Micro-Actions -->
+<section class="flex flex-col py-space-md border-b border-[#DDD5C7]">
+<div class="flex items-center justify-between mb-space-xs">
+<h2 class="font-label-caps text-label-caps uppercase tracking-wider text-on-surface font-semibold">
+        At Home Â· Building Envelope
+      </h2>
+<span class="font-label-caps text-label-caps text-primary uppercase font-bold">AER: 0.42 ACH</span>
+</div>
+<div class="py-space-xs">
+<h3 class="font-headline-sm text-headline-sm text-on-surface mb-1">
+        Seal South-East Glazing Â· Flush at 13:00
+      </h3>
+<p class="font-body-md text-body-md text-on-surface-variant mb-space-sm">
+        Exterior fine particles will breach balcony seals as surface winds pick up. Run active mechanical HEPA in living quarters until the 1:00 PM rapid air renewal window.
+      </p>
+<div class="flex items-center gap-space-md py-space-xs">
+<div>
+<span class="font-label-caps text-label-caps uppercase text-on-surface-variant block">Indoor Target</span>
+<span class="font-headline-sm text-headline-sm text-primary font-bold">18 Âµg/mÂ³</span>
+</div>
+<div class="h-6 w-[1px] bg-[#DDD5C7]"></div>
+<div>
+<span class="font-label-caps text-label-caps uppercase text-on-surface-variant block">Purifier Load</span>
+<span class="font-headline-sm text-headline-sm text-on-surface">Level 2 (Eco)</span>
+</div>
+<div class="h-6 w-[1px] bg-[#DDD5C7]"></div>
+<div>
+<span class="font-label-caps text-label-caps uppercase text-on-surface-variant block">Aura Margin</span>
+<span class="font-headline-sm text-headline-sm text-on-surface">+4.2 hrs</span>
+</div>
+</div>
+</div>
+<!-- Secondary Editorial Button -->
+<div class="pt-space-sm">
+<button class="w-full bg-transparent border border-on-surface hover:bg-on-surface hover:text-surface text-on-surface py-2.5 px-space-md font-label-caps text-label-caps uppercase tracking-wider transition-colors flex items-center justify-center gap-2 cursor-pointer" id="explainPlanBtn" type="button">
+<span class="material-symbols-outlined text-[16px]">menu_book</span>
+<span>Explain My Plan &amp; Methodology</span>
+</button>
+</div>
+<!-- Collapsible Methodology Drawer (Inlined broadsheet style) -->
+<div class="hidden mt-space-sm p-space-sm bg-surface-container-low border border-[#DDD5C7]" id="methodologyDrawer">
+<div class="flex justify-between items-start mb-1">
+<span class="font-label-caps text-label-caps uppercase text-primary font-semibold">Mathematical Baseline</span>
+<button class="material-symbols-outlined text-[16px] text-on-surface-variant" id="closeMethodology" type="button">close</button>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+        Plan optimizes for total integrated particulate inhalation (dose = duration Ã— ambient concentration Ã— minute ventilation rate). The shifted 12 PM walk aligns with diurnal boundary layer expansion, reducing cumulative alveolar particulate deposition by ~58â€“62%.
+      </p>
+</div>
+</section>
+<!-- Footnote Gazette Colophon -->
+<footer class="pt-space-md pb-space-lg flex flex-col gap-1">
+<div class="flex items-center gap-1.5">
+<span class="font-label-caps text-label-caps uppercase text-outline tracking-wider">Atmospheric Data Desk</span>
+<span class="text-[#DDD5C7]">Â·</span>
+<span class="font-label-caps text-label-caps uppercase text-outline">Central Pollution Control Board Grid Sync</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant italic">
+      Synthetic atmospheric modeling calibrated against Mandir Marg and Anand Vihar continuous ambient monitoring stations. Forecast confidence index: 89%.
+    </p>
+</footer>
+</div>
+<script>
+  (function() {
+    const previewBtn = document.getElementById('previewLeadShiftBtn');
+    const notification = document.getElementById('previewNotification');
+    const undoBtn = document.getElementById('undoNotification');
+    const explainBtn = document.getElementById('explainPlanBtn');
+    const methodologyDrawer = document.getElementById('methodologyDrawer');
+    const closeMethodology = document.getElementById('closeMethodology');
+
+    if (previewBtn && notification) {
+      previewBtn.addEventListener('click', function() {
+        notification.classList.remove('hidden');
+        previewBtn.classList.add('opacity-90');
+      });
+    }
+
+    if (undoBtn && notification) {
+      undoBtn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        notification.classList.add('hidden');
+        if (previewBtn) previewBtn.classList.remove('opacity-90');
+      });
+    }
+
+    if (explainBtn && methodologyDrawer) {
+      explainBtn.addEventListener('click', function() {
+        methodologyDrawer.classList.toggle('hidden');
+      });
+    }
+
+    if (closeMethodology && methodologyDrawer) {
+      closeMethodology.addEventListener('click', function() {
+        methodologyDrawer.classList.add('hidden');
+      });
+    }
+  })();
+</script></main><nav class="fixed bottom-0 w-full z-50 pb-safe bg-surface/95 backdrop-blur-xl shadow-[0_-1px_8px_rgba(0,0,0,0.04)]" data-active-classes="text-primary font-semibold"><div class="flex justify-around items-center h-16 px-gutter-mobile"><a aria-current="page" class="flex flex-col items-center justify-center min-w-[56px] min-h-[44px] transition-colors text-primary font-semibold" data-path="household-dispatch" href="#"><span class="material-symbols-outlined text-[22px]">newspaper</span><span class="font-label-caps text-label-caps uppercase tracking-wider text-[10px] mt-0.5">Dispatch</span></a><a class="flex flex-col items-center justify-center min-w-[56px] min-h-[44px] text-on-surface-variant hover:text-on-surface transition-colors" data-path="air-telemetry" href="#"><span class="material-symbols-outlined text-[22px]">air</span><span class="font-label-caps text-label-caps uppercase tracking-wider text-[10px] mt-0.5">Telemetry</span></a><a class="flex flex-col items-center justify-center min-w-[56px] min-h-[44px] text-on-surface-variant hover:text-on-surface transition-colors" data-path="ventilation-schedule" href="#"><span class="material-symbols-outlined text-[22px]">calendar_clock</span><span class="font-label-caps text-label-caps uppercase tracking-wider text-[10px] mt-0.5">Schedule</span></a><a class="flex flex-col items-center justify-center min-w-[56px] min-h-[44px] text-on-surface-variant hover:text-on-surface transition-colors" data-path="purification-audit" href="#"><span class="material-symbols-outlined text-[22px]">hvac</span><span class="font-label-caps text-label-caps uppercase tracking-wider text-[10px] mt-0.5">Purifiers</span></a></div></nav></body></html>
