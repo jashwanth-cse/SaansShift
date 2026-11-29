@@ -270,3 +270,42 @@ test("malformed explanation payload shows a retryable error and preserves the pl
   ).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("switching to Live displays Loading forecast without flashing Unavailable before failure", async ({
+  page,
+}) => {
+  let rejectAir!: () => void;
+  const airHeld = new Promise<void>((resolve) => {
+    rejectAir = resolve;
+  });
+  let airRequested!: () => void;
+  const airRequestStarted = new Promise<void>((resolve) => {
+    airRequested = resolve;
+  });
+
+  await page.route("**/api/air?city=*", async (route) => {
+    airRequested();
+    await airHeld;
+    await route.fulfill({
+      status: 503,
+      json: {
+        ...getDelhiFixtureSnapshot("oracle"),
+        mode: "unavailable",
+        hourly: [],
+        reason: "Upstream live forecast unreachable.",
+      },
+    });
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Live", exact: true }).click();
+  await airRequestStarted;
+
+  await expect(page.getByTestId("data-mode-badge")).toHaveText("Loading forecast");
+  await expect(page.getByTestId("lead-recommendation")).toContainText("Loading live forecast");
+  await expect(page.getByTestId("unavailable-banner")).toHaveCount(0);
+
+  rejectAir();
+  await expect(page.getByTestId("data-mode-badge")).toHaveText("Unavailable");
+  await expect(page.getByTestId("unavailable-banner")).toBeVisible();
+});

@@ -7,7 +7,9 @@ import { buildRulesBrief } from "@/domain/planner";
 import { getReviewedExplanation } from "@/domain/brief";
 import type { FactBundle, ReasonKind, ResolvedBrief } from "@/domain/types";
 
+/** Hard deadline for grounded Gemini brief completion (ms). */
 export const GEMINI_TIMEOUT_MS = 8_000;
+/** Default server Gemini model identifier used when `GEMINI_MODEL` is unset. */
 export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 const BRIEF_CACHE_TTL_MS = 10 * 60_000;
 const BRIEF_CACHE_MAX_ENTRIES = 64;

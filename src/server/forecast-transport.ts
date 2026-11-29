@@ -2,6 +2,7 @@
 import https from "node:https";
 import type { ClientRequest, IncomingMessage } from "node:http";
 
+/** Hard byte limit applied to upstream forecast responses to guard memory. */
 export const MAX_UPSTREAM_BYTES = 512 * 1024;
 const BODYLESS_STATUSES = new Set([204, 205, 304]);
 

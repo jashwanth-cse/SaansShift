@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SOURCES } from "@/data/sources";
 
+/** Render the static Methodology & Sources documentation page. */
 export default function MethodologyPage() {
   return (
     <main className="broadsheet-shell" id="methodology-main">

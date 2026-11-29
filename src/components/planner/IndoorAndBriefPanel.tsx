@@ -34,6 +34,230 @@ export interface IndoorAndBriefPanelProps {
   onCopyCommunityNote: () => void;
 }
 
+function IndoorActionCard({
+  plan,
+  inputs,
+  onUpdateInputs,
+}: Pick<IndoorAndBriefPanelProps, "plan" | "inputs" | "onUpdateInputs">) {
+  const indoorAction = plan.primaryIndoorAction;
+
+  return (
+    <div className="bottom-left" data-testid="indoor-card">
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "space-between",
+          alignItems: "baseline",
+          gap: "4px 12px",
+          marginBottom: 8,
+        }}
+      >
+        <span className="kicker" style={{ whiteSpace: "nowrap" }}>
+          At home
+        </span>
+        <span className="kicker" style={{ color: "var(--teal)" }}>
+          {indoorAction.impactDirection}
+        </span>
+      </div>
+
+      <h2
+        aria-live="polite"
+        className="editorial-h2"
+        style={{ marginBottom: 8 }}
+        data-testid="primary-indoor-action"
+      >
+        {shortIndoorTitle(indoorAction.id, indoorAction.title)}
+      </h2>
+      <p style={{ margin: "0 0 12px", fontSize: "0.94rem", color: "var(--ink-secondary)" }}>
+        {indoorAction.reason}
+      </p>
+
+      <div className="hairline-box">
+        <label className="checkbox-row">
+          <input
+            type="checkbox"
+            checked={inputs.hasVentedExhaust}
+            onChange={(e) =>
+              onUpdateInputs((prev) => ({ ...prev, hasVentedExhaust: e.target.checked }))
+            }
+          />
+          Outdoor-vented kitchen exhaust available
+        </label>
+      </div>
+
+      <details className="disclosure">
+        <summary>More indoor settings, caveats &amp; sources</summary>
+        <div className="disclosure-body">
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 16px", marginBottom: 8 }}>
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={inputs.hasAirCleaner}
+                onChange={(e) =>
+                  onUpdateInputs((prev) => ({ ...prev, hasAirCleaner: e.target.checked }))
+                }
+              />
+              HEPA particle air cleaner at home
+            </label>
+
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={inputs.usesIncenseOrSmoke}
+                onChange={(e) =>
+                  onUpdateInputs((prev) => ({ ...prev, usesIncenseOrSmoke: e.target.checked }))
+                }
+              />
+              Incense / dhoop / candles used indoors
+            </label>
+          </div>
+
+          <p className="muted-text" style={{ margin: "0 0 6px", fontSize: "0.82rem" }}>
+            <strong>Caveat:</strong> {indoorAction.caveat}
+          </p>
+
+          {plan.indoorActions.slice(1).map((extra, i) => (
+            <p key={`${extra.id}-${i}`} style={{ margin: "0 0 6px", fontSize: "0.82rem" }}>
+              <strong>Also helpful:</strong> {extra.title} — {extra.reason}
+            </p>
+          ))}
+
+          <div style={{ fontSize: "0.8rem" }}>
+            Sources:{" "}
+            {indoorAction.sourceIds.map((sid) => {
+              const src = SOURCES[sid];
+              return src ? (
+                <a
+                  key={sid}
+                  href={src.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ marginRight: 10 }}
+                >
+                  {src.organization}
+                </a>
+              ) : null;
+            })}
+          </div>
+        </div>
+      </details>
+    </div>
+  );
+}
+
+function GroundedBriefOutput({ briefResult }: { briefResult: ResolvedBrief }) {
+  return (
+    <div data-testid="brief-output" role="status" aria-live="polite">
+      {briefResult.fallbackReason && (
+        <p className="muted-text" style={{ margin: "6px 0 0", fontSize: "0.8rem" }}>
+          {briefResult.fallbackReason}
+        </p>
+      )}
+
+      <ol className="brief-list">
+        {briefResult.brief.reasons.map((item) => (
+          <li key={item.actionId} className="brief-item">
+            <div style={{ fontWeight: 700, fontSize: "0.92rem" }}>
+              {ACTION_TITLES[item.actionId]}
+            </div>
+            <p style={{ margin: "3px 0 4px", fontSize: "0.88rem", color: "var(--ink-secondary)" }}>
+              {item.explanation}
+            </p>
+            <div className="muted-text" style={{ fontSize: "0.76rem" }}>
+              Evidence:{" "}
+              {item.evidenceIds.map((evId) => (
+                <span key={evId} style={{ marginRight: 8 }}>
+                  <code>{evId}</code>
+                </span>
+              ))}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function CommunityNoteDisclosure({
+  communityNote,
+  copyStatus,
+  onCopyCommunityNote,
+}: {
+  communityNote: string;
+  copyStatus: "idle" | "copied" | "fallback";
+  onCopyCommunityNote: () => void;
+}) {
+  return (
+    <details className="disclosure">
+      <summary>Community note &amp; evidence details</summary>
+      <div className="disclosure-body">
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 8,
+            marginBottom: 8,
+          }}
+        >
+          <span className="muted-text" style={{ fontSize: "0.8rem" }}>
+            Includes routine times and modeled estimates. Review before sharing with family or
+            residents&apos; groups.
+          </span>
+          <button type="button" className="btn btn-small" onClick={onCopyCommunityNote}>
+            Copy community note
+          </button>
+        </div>
+
+        <pre
+          style={{
+            whiteSpace: "pre-wrap",
+            fontFamily: "inherit",
+            fontSize: "0.82rem",
+            background: "var(--bg-paper)",
+            padding: 10,
+            border: "1px solid var(--hairline)",
+            margin: 0,
+          }}
+          data-testid="community-note-preview"
+        >
+          {communityNote}
+        </pre>
+
+        {copyStatus === "copied" && (
+          <p
+            role="status"
+            className="muted-text"
+            style={{ margin: "6px 0 0", color: "var(--teal)" }}
+          >
+            Copied to clipboard.
+          </p>
+        )}
+
+        {copyStatus === "fallback" && (
+          <div style={{ marginTop: 8 }}>
+            <label
+              htmlFor="community-note-fallback"
+              style={{ fontSize: "0.8rem", fontWeight: 600 }}
+            >
+              Copy manually:
+            </label>
+            <textarea
+              id="community-note-fallback"
+              readOnly
+              rows={4}
+              value={communityNote}
+              onFocus={(e) => e.currentTarget.select()}
+              style={{ width: "100%", marginTop: 4, padding: 6 }}
+            />
+          </div>
+        )}
+      </div>
+    </details>
+  );
+}
+
 /** Present applicable indoor actions, the grounded brief, and a bulletin to review before sharing. */
 export function IndoorAndBriefPanel({
   plan,
@@ -48,9 +272,6 @@ export function IndoorAndBriefPanel({
   onExplainMyPlan,
   onCopyCommunityNote,
 }: IndoorAndBriefPanelProps) {
-  const indoorAction = plan.primaryIndoorAction;
-  const indoorDisplayTitle = shortIndoorTitle(indoorAction.id, indoorAction.title);
-
   return (
     <section
       id="athome"
@@ -58,107 +279,7 @@ export function IndoorAndBriefPanel({
       className={`bottom-split ${extraClassName}`}
       aria-label="At home actions and grounded plan summary"
     >
-      <div className="bottom-left" data-testid="indoor-card">
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            justifyContent: "space-between",
-            alignItems: "baseline",
-            gap: "4px 12px",
-            marginBottom: 8,
-          }}
-        >
-          <span className="kicker" style={{ whiteSpace: "nowrap" }}>
-            At home
-          </span>
-          <span className="kicker" style={{ color: "var(--teal)" }}>
-            {indoorAction.impactDirection}
-          </span>
-        </div>
-
-        <h2
-          aria-live="polite"
-          className="editorial-h2"
-          style={{ marginBottom: 8 }}
-          data-testid="primary-indoor-action"
-        >
-          {indoorDisplayTitle}
-        </h2>
-        <p style={{ margin: "0 0 12px", fontSize: "0.94rem", color: "var(--ink-secondary)" }}>
-          {indoorAction.reason}
-        </p>
-
-        <div className="hairline-box">
-          <label className="checkbox-row">
-            <input
-              type="checkbox"
-              checked={inputs.hasVentedExhaust}
-              onChange={(e) =>
-                onUpdateInputs((prev) => ({ ...prev, hasVentedExhaust: e.target.checked }))
-              }
-            />
-            Outdoor-vented kitchen exhaust available
-          </label>
-        </div>
-
-        <details className="disclosure">
-          <summary>More indoor settings, caveats &amp; sources</summary>
-          <div className="disclosure-body">
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 16px", marginBottom: 8 }}>
-              <label className="checkbox-row">
-                <input
-                  type="checkbox"
-                  checked={inputs.hasAirCleaner}
-                  onChange={(e) =>
-                    onUpdateInputs((prev) => ({ ...prev, hasAirCleaner: e.target.checked }))
-                  }
-                />
-                HEPA particle air cleaner at home
-              </label>
-
-              <label className="checkbox-row">
-                <input
-                  type="checkbox"
-                  checked={inputs.usesIncenseOrSmoke}
-                  onChange={(e) =>
-                    onUpdateInputs((prev) => ({ ...prev, usesIncenseOrSmoke: e.target.checked }))
-                  }
-                />
-                Incense / dhoop / candles used indoors
-              </label>
-            </div>
-
-            <p className="muted-text" style={{ margin: "0 0 6px", fontSize: "0.82rem" }}>
-              <strong>Caveat:</strong> {indoorAction.caveat}
-            </p>
-
-            {plan.indoorActions.slice(1).map((extra, i) => (
-              <p key={`${extra.id}-${i}`} style={{ margin: "0 0 6px", fontSize: "0.82rem" }}>
-                <strong>Also helpful:</strong> {extra.title} — {extra.reason}
-              </p>
-            ))}
-
-            <div style={{ fontSize: "0.8rem" }}>
-              Sources:{" "}
-              {indoorAction.sourceIds.map((sid) => {
-                const src = SOURCES[sid];
-                return src ? (
-                  <a
-                    key={sid}
-                    href={src.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{ marginRight: 10 }}
-                  >
-                    {src.organization}
-                  </a>
-                ) : null;
-              })}
-            </div>
-          </div>
-        </details>
-      </div>
+      <IndoorActionCard plan={plan} inputs={inputs} onUpdateInputs={onUpdateInputs} />
 
       <div className="bottom-right" data-testid="brief-card">
         <div
@@ -223,40 +344,7 @@ export function IndoorAndBriefPanel({
         )}
 
         {briefResult ? (
-          <div data-testid="brief-output" role="status" aria-live="polite">
-            {briefResult.fallbackReason && (
-              <p className="muted-text" style={{ margin: "6px 0 0", fontSize: "0.8rem" }}>
-                {briefResult.fallbackReason}
-              </p>
-            )}
-
-            <ol className="brief-list">
-              {briefResult.brief.reasons.map((item) => (
-                <li key={item.actionId} className="brief-item">
-                  <div style={{ fontWeight: 700, fontSize: "0.92rem" }}>
-                    {ACTION_TITLES[item.actionId]}
-                  </div>
-                  <p
-                    style={{
-                      margin: "3px 0 4px",
-                      fontSize: "0.88rem",
-                      color: "var(--ink-secondary)",
-                    }}
-                  >
-                    {item.explanation}
-                  </p>
-                  <div className="muted-text" style={{ fontSize: "0.76rem" }}>
-                    Evidence:{" "}
-                    {item.evidenceIds.map((evId) => (
-                      <span key={evId} style={{ marginRight: 8 }}>
-                        <code>{evId}</code>
-                      </span>
-                    ))}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
+          <GroundedBriefOutput briefResult={briefResult} />
         ) : (
           <p className="muted-text" style={{ margin: "10px 0 0" }}>
             Select <strong>Explain my plan</strong> to prioritize your walk, commute, and indoor
@@ -293,72 +381,11 @@ export function IndoorAndBriefPanel({
           </div>
         </details>
 
-        <details className="disclosure">
-          <summary>Community note &amp; evidence details</summary>
-          <div className="disclosure-body">
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: 8,
-                marginBottom: 8,
-              }}
-            >
-              <span className="muted-text" style={{ fontSize: "0.8rem" }}>
-                Includes routine times and modeled estimates. Review before sharing with family or
-                residents&apos; groups.
-              </span>
-              <button type="button" className="btn btn-small" onClick={onCopyCommunityNote}>
-                Copy community note
-              </button>
-            </div>
-
-            <pre
-              style={{
-                whiteSpace: "pre-wrap",
-                fontFamily: "inherit",
-                fontSize: "0.82rem",
-                background: "var(--bg-paper)",
-                padding: 10,
-                border: "1px solid var(--hairline)",
-                margin: 0,
-              }}
-              data-testid="community-note-preview"
-            >
-              {plan.communityNote}
-            </pre>
-
-            {copyStatus === "copied" && (
-              <p
-                role="status"
-                className="muted-text"
-                style={{ margin: "6px 0 0", color: "var(--teal)" }}
-              >
-                Copied to clipboard.
-              </p>
-            )}
-
-            {copyStatus === "fallback" && (
-              <div style={{ marginTop: 8 }}>
-                <label
-                  htmlFor="community-note-fallback"
-                  style={{ fontSize: "0.8rem", fontWeight: 600 }}
-                >
-                  Copy manually:
-                </label>
-                <textarea
-                  id="community-note-fallback"
-                  readOnly
-                  rows={4}
-                  value={plan.communityNote}
-                  onFocus={(e) => e.currentTarget.select()}
-                  style={{ width: "100%", marginTop: 4, padding: 6 }}
-                />
-              </div>
-            )}
-          </div>
-        </details>
+        <CommunityNoteDisclosure
+          communityNote={plan.communityNote}
+          copyStatus={copyStatus}
+          onCopyCommunityNote={onCopyCommunityNote}
+        />
       </div>
     </section>
   );

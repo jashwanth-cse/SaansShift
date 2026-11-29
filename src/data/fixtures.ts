@@ -5,13 +5,12 @@ import type {
   HourlyPoint,
 } from "@/domain/types";
 
-/**
- * Frozen weekday Delhi winter scenario:
- * Friday 27 Nov 2026 at 07:00 IST (01:30 UTC).
- */
+/** Frozen weekday Delhi winter scenario timestamp: Friday 27 Nov 2026 at 07:00 IST. */
 export const DELHI_FIXTURE_NOW_MS = Date.parse("2026-11-27T07:00:00+05:30");
+/** Midnight IST start epoch matching the frozen Delhi benchmark scenario. */
 export const DELHI_FIXTURE_DAY_START_MS = Date.parse("2026-11-27T00:00:00+05:30");
 
+/** Baseline household routine configuration used for initial Demo mode and Reset plan. */
 export const DEFAULT_HOUSEHOLD_INPUTS: HouseholdInputs = {
   cityId: "delhi",
   preference: "general",
@@ -107,6 +106,7 @@ const MISSING_HOUR_PM25: Record<number, number | null> = {
   14: null,
 };
 
+/** Build one of the deterministic 24-hour synthetic Delhi winter benchmark scenarios. */
 export function getDelhiFixtureSnapshot(variant: FixtureVariant = "oracle"): ForecastSnapshot {
   let hourly: HourlyPoint[];
   let reason: string;

@@ -1,5 +1,6 @@
 import type { SourceRef } from "@/domain/types";
 
+/** Primary environmental, health-guidance, and transport-factor reference catalog. */
 export const SOURCES: Record<string, SourceRef> = {
   open_meteo: {
     id: "open_meteo",
@@ -58,4 +59,5 @@ export const SOURCES: Record<string, SourceRef> = {
   },
 };
 
+/** Ordered list of all cited methodology and attribution sources. */
 export const SOURCE_LIST: SourceRef[] = Object.values(SOURCES);

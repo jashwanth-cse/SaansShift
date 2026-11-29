@@ -5,6 +5,11 @@ import {
   ForecastSnapshotSchema,
   PersistedDraftSchema,
 } from "@/hooks/planner-contracts";
+import {
+  computeDerivedPlanView,
+  defaultDayOffsetForLiveNow,
+  resolveActiveSnapshot,
+} from "@/hooks/planner-state";
 import { buildRulesBrief } from "@/domain/brief";
 import { computeHouseholdPlan } from "@/domain/planner";
 
@@ -183,5 +188,43 @@ describe("browser explanation response boundary", () => {
     },
   ])("rejects malformed explanation envelope %# before React consumes it", (candidate) => {
     expect(BriefResponseSchema.safeParse(candidate).success).toBe(false);
+  });
+});
+
+describe("pure planner controller state helpers", () => {
+  it("selects dayOffset 1 in live mode only once today's walk window has passed", () => {
+    const beforeWindowEnd = Date.parse("2026-11-27T14:59:00+05:30");
+    const atWindowEnd = Date.parse("2026-11-27T15:00:00+05:30");
+    expect(defaultDayOffsetForLiveNow(beforeWindowEnd, 15 * 60)).toBe(0);
+    expect(defaultDayOffsetForLiveNow(atWindowEnd, 15 * 60)).toBe(1);
+  });
+
+  it("keeps loading state explicit when transitioning to live mode without matching city data", () => {
+    const delhiLive = {
+      ...getDelhiFixtureSnapshot(),
+      mode: "fresh" as const,
+      cityId: "delhi" as const,
+    };
+    const loadingChen = resolveActiveSnapshot("live", "oracle", delhiLive, "chennai", true);
+    expect(loadingChen.mode).toBe("unavailable");
+    expect(loadingChen.reason).toBe("Loading live forecast…");
+
+    const loadedDelhi = resolveActiveSnapshot("live", "oracle", delhiLive, "delhi", false);
+    expect(loadedDelhi.mode).toBe("fresh");
+  });
+
+  it("derives formatted walk ranges and pickup separation safely", () => {
+    const plan = computeHouseholdPlan(getDelhiFixtureSnapshot(), DEFAULT_HOUSEHOLD_INPUTS, {
+      applyWalkShift: false,
+      selectedCommuteMode: "car",
+      selectedIndoorActionId: null,
+    });
+    const derived = computeDerivedPlanView(plan, DEFAULT_HOUSEHOLD_INPUTS, 0, true, true);
+    expect(derived.hasEligibleWalkShift).toBe(true);
+    expect(derived.effectivePreviewingWalk).toBe(true);
+    expect(derived.effectivePreviewingCommute).toBe(true);
+    expect(derived.pickupSupportedByPlan).toBe(true);
+    expect(derived.baselineWalkRange).toBe("8:00–8:30 AM");
+    expect(derived.candidateWalkRange).toBe("12:00–12:30 PM");
   });
 });

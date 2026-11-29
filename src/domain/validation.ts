@@ -3,6 +3,7 @@ import { z } from "zod";
 
 const CommuteModeSchema = z.enum(["car", "bus", "walk", "metro"]);
 
+/** Strict schema for household routine inputs shared across persisted drafts and API requests. */
 export const HouseholdInputsSchema = z
   .object({
     cityId: z.enum(["delhi", "noida", "gurugram", "lucknow", "chennai"]),
@@ -26,6 +27,7 @@ export const HouseholdInputsSchema = z
     message: "walkWindowEndMin must be >= walkWindowStartMin",
   });
 
+/** Strict schema capturing user-applied walk, commute, and indoor selections. */
 export const SelectionSchema = z
   .object({
     applyWalkShift: z.boolean(),
@@ -69,6 +71,7 @@ const ReasonKindSchema = z.enum([
   "data_provenance",
 ]);
 
+/** Strict schema validating structured AI brief responses before rendering. */
 export const GeneratedBriefSchema = z.strictObject({
   actionOrder: z.array(ActionIdSchema).min(1).max(3),
   reasons: z

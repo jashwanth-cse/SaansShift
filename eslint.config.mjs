@@ -5,6 +5,12 @@ const eslintConfig = [
   ...nextVitals,
   ...nextTs,
   {
+    files: ["src/**/*.{ts,tsx}"],
+    rules: {
+      "no-console": ["error", { allow: ["warn", "error"] }],
+    },
+  },
+  {
     ignores: [
       ".next/**",
       "node_modules/**",

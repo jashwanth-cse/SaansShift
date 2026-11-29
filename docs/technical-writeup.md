@@ -5,6 +5,7 @@
 Most consumer air-quality dashboards display a single city-wide AQI figure and leave families to figure out what is actually changeable. On a severe winter smog day, a parent cannot cancel school pickup (`13:30–14:00 IST`), yet they may be able to shift a flexible 30-minute walk (`08:00–08:30 IST`), swap a solo petrol hatchback commute for an intracity bus, and adjust indoor cooking smoke management.
 
 SaansShift models this as a **constraint-aware before/after workspace**:
+
 - The **Baseline** schedule and metrics remain immutable.
 - Fixed events (`fixed: true`) are hard constraints excluded from candidate time searches.
 - Each optional change (walk shift, commute mode switch, indoor exhaust/source control) can be previewed, applied, and undone independently without mutating other levers.
@@ -18,7 +19,7 @@ SaansShift models this as a **constraint-aware before/after workspace**:
    Uses India GHG Program Road Transport Technical Paper summary factors:
    - Petrol hatchback (`<1,400 cc`): `2 × oneWayKm × 0.130 / carPassengers`
    - Intracity bus (excludes BRTS/intercity): `2 × busOneWayKm × 0.015161`
-   Full floating-point precision is retained until display rounding (`2.08 → 0.24 kg CO₂`, `1.84 kg` lower for an `8 km` solo round trip).
+     Full floating-point precision is retained until display rounding (`2.08 → 0.24 kg CO₂`, `1.84 kg` lower for an `8 km` solo round trip).
 3. **Provenance & resolution:**
    Live forecasts come from Open-Meteo `domains=cams_global` (~45 km grid). Provider `us_aqi` is always labeled **Modelled US AQI** and distinguished from India's official CPCB National AQI.
 
@@ -27,9 +28,10 @@ SaansShift models this as a **constraint-aware before/after workspace**:
 At runtime, Gemini does **not** compute numbers, invent times, or issue health/medical advice. The server builds a bounded `FactBundle` containing only verified `ActionId`s, scoped `EvidenceId`s, allowed `ReasonKind`s, and fixed constraints.
 
 Gemini returns structured JSON (`actionOrder` + `reasons`), which `validateGeneratedBrief` verifies against:
+
 - Allowlisted action IDs (no duplicates, max 3, caution-first priority enforced)
 - Scoped `evidenceIds` (an evidence ID for commute CO₂ cannot be attached to a walk shift)
-- Plain-text narrative check (rejecting fabricated numbers, clock times, URLs, and clinical/safety guarantee language)
+- Exact match against server-reviewed explanation templates (`getReviewedExplanation`) so no arbitrary unreviewed prose or fabricated claims reach the UI
 
 If `GEMINI_API_KEY` is absent, the 8-second deadline expires, or semantic validation rejects an output, `generateGroundedBrief` falls back seamlessly to `buildRulesBrief` using the exact same `FactBundle` and labels the response **Rules-based brief**.
 

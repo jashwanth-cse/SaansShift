@@ -18,6 +18,7 @@ const plusJakarta = Plus_Jakarta_Sans({
   display: "swap",
 });
 
+/** Responsive mobile viewport and PWA theme color configuration. */
 export const viewport: Viewport = {
   themeColor: "#0d5e56",
   width: "device-width",
@@ -25,6 +26,7 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
+/** Application metadata, web app manifest, and touch icons. */
 export const metadata: Metadata = {
   title: "SaansShift — Household Air Quality Planner",
   description:

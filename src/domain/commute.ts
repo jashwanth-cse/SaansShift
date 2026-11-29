@@ -12,7 +12,9 @@ import type {
  * - Petrol hatchback (<1,400 cc baseline): 0.130 kg CO2 / vehicle-km
  * - Intracity bus (excludes BRTS and intercity buses): 0.015161 kg CO2 / passenger-km
  */
+/** Petrol hatchback baseline factor (<1,400 cc, kg CO2 per vehicle-km). */
 export const CAR_HATCHBACK_KG_CO2_PER_VKM = 0.13;
+/** Intracity bus operating factor (excludes BRTS/intercity buses, kg CO2 per passenger-km). */
 export const INTRACITY_BUS_KG_CO2_PER_PKM = 0.015161;
 
 const MODE_LABELS: Record<CommuteMode, string> = {
@@ -22,29 +24,13 @@ const MODE_LABELS: Record<CommuteMode, string> = {
   metro: "Metro / local rail",
 };
 
-/** Compare available round-trip modes without hiding flat or increased emissions. */
-export function computeCommuteComparison(
-  inputs: HouseholdInputs,
-  selectedModeRequested: CommuteMode,
-): CommuteComparison {
-  const safeOneWayKm = Math.max(0, Number.isFinite(inputs.oneWayKm) ? inputs.oneWayKm : 0);
-  const safePassengers = Math.max(
-    1,
-    Math.min(
-      INPUT_LIMITS.carPassengers.max,
-      Math.round(Number.isFinite(inputs.carPassengers) ? inputs.carPassengers : 1),
-    ),
-  );
-  const assumedSameBusDistance = inputs.busOneWayKm === null;
-  const safeBusOneWayKm = Math.max(
-    0,
-    inputs.busOneWayKm !== null && Number.isFinite(inputs.busOneWayKm)
-      ? inputs.busOneWayKm
-      : safeOneWayKm,
-  );
-
-  const availableSet = new Set<CommuteMode>(["car", ...inputs.availableModes]);
-
+function buildCommuteOptions(
+  safeOneWayKm: number,
+  safePassengers: number,
+  safeBusOneWayKm: number,
+  assumedSameBusDistance: boolean,
+  availableSet: Set<CommuteMode>,
+): { carCo2: number; options: CommuteModeEstimate[] } {
   const carCo2 = (2 * safeOneWayKm * CAR_HATCHBACK_KG_CO2_PER_VKM) / safePassengers;
   const busCo2 = 2 * safeBusOneWayKm * INTRACITY_BUS_KG_CO2_PER_PKM;
 
@@ -95,21 +81,52 @@ export function computeCommuteComparison(
     },
   ];
 
+  return { carCo2, options };
+}
+
+/** Compare available round-trip modes without hiding flat or increased emissions. */
+export function computeCommuteComparison(
+  inputs: HouseholdInputs,
+  selectedModeRequested: CommuteMode,
+): CommuteComparison {
+  const safeOneWayKm = Math.max(0, Number.isFinite(inputs.oneWayKm) ? inputs.oneWayKm : 0);
+  const safePassengers = Math.max(
+    1,
+    Math.min(
+      INPUT_LIMITS.carPassengers.max,
+      Math.round(Number.isFinite(inputs.carPassengers) ? inputs.carPassengers : 1),
+    ),
+  );
+  const assumedSameBusDistance = inputs.busOneWayKm === null;
+  const safeBusOneWayKm = Math.max(
+    0,
+    inputs.busOneWayKm !== null && Number.isFinite(inputs.busOneWayKm)
+      ? inputs.busOneWayKm
+      : safeOneWayKm,
+  );
+  const availableSet = new Set<CommuteMode>(["car", ...inputs.availableModes]);
+
+  const { carCo2, options } = buildCommuteOptions(
+    safeOneWayKm,
+    safePassengers,
+    safeBusOneWayKm,
+    assumedSameBusDistance,
+    availableSet,
+  );
+
   // Preserve flat or worse alternatives so the user can inspect the actual comparison.
-  const quantifiedAlternates = options.filter(
-    (opt) => opt.mode !== "car" && opt.available && opt.quantified && opt.roundTripKgCo2 !== null,
-  );
-  quantifiedAlternates.sort(
-    (a, b) => (a.roundTripKgCo2 ?? Infinity) - (b.roundTripKgCo2 ?? Infinity),
-  );
-  const lowestAlt = quantifiedAlternates[0] ?? null;
+  const quantifiedAlternates = options
+    .filter(
+      (opt) => opt.mode !== "car" && opt.available && opt.quantified && opt.roundTripKgCo2 !== null,
+    )
+    .sort((a, b) => (a.roundTripKgCo2 ?? Infinity) - (b.roundTripKgCo2 ?? Infinity));
   const recommendedEstimate =
-    lowestAlt ?? options.find((opt) => opt.mode !== "car" && opt.available) ?? null;
+    quantifiedAlternates[0] ?? options.find((opt) => opt.mode !== "car" && opt.available) ?? null;
 
-  const selectedIsAvailable = availableSet.has(selectedModeRequested);
-  const effectiveSelectedMode: CommuteMode = selectedIsAvailable ? selectedModeRequested : "car";
+  const effectiveSelectedMode: CommuteMode = availableSet.has(selectedModeRequested)
+    ? selectedModeRequested
+    : "car";
   const selectedEstimate = options.find((opt) => opt.mode === effectiveSelectedMode) ?? options[0]!;
-
   const deltaKgCo2 =
     selectedEstimate.roundTripKgCo2 !== null ? carCo2 - selectedEstimate.roundTripKgCo2 : null;
   const percentChange = deltaKgCo2 !== null && carCo2 > 0 ? (deltaKgCo2 / carCo2) * 100 : null;

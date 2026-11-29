@@ -15,7 +15,7 @@
    - Expand **Edit commute distance & modes** and type `12` into **Car one-way distance (km)** to verify live recalculation (**3.12 → 0.36 kg CO₂**).
 4. **42–57s (At home, GenAI prompt inspection & grounded brief):**
    - Switch to **At Home** (`#athome`), uncheck **Outdoor-vented kitchen exhaust available**, and verify primary indoor guidance switches to **Skip indoor smoke and cover pans**.
-   - Expand **Prompt & fact bundle sent to Gemini**, then click **Explain my plan** to observe **`Gemini brief (gemini-3.5-flash-lite)`** (or **Rules-based brief** without an API key) with scoped `evidenceIds`.
+   - Expand **Prompt & fact bundle sent to Gemini**, then click **Explain my plan** to observe **`Gemini-ranked brief (gemini-3.5-flash-lite) · reviewed explanations`** (or **Rules-based brief** without an API key) with scoped `evidenceIds`.
    - Open **Inspect fact bundle** or `/methodology` for formulas and clickable sources.
 5. **57–75s (Edge modes, Forecast tab & community note):**
    - Switch **Demo air scenario** inside **Customize walk hours, caution & scenarios** to **All-day elevated AQI** (`high_aqi`) or **Missing midday reading** (`missing_hour`) to inspect caution-first indoor priority and unknown-hour safety.
@@ -24,13 +24,13 @@
 
 ## Evidence & acceptance checklist
 
-| Requirement | Where verified |
-| --- | --- |
-| No-login primary flow (desktop `1440×900` & mobile `390×844` PWA) | `tests/e2e/planner.spec.ts` |
-| Delhi fixture oracle (`80 → 32 µg·h/m³`, `2.08 → 0.24 kg CO₂`, pickup locked) | `tests/domain/planning.test.ts` |
+| Requirement                                                                                     | Where verified                                               |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| No-login primary flow (desktop `1440×900` & mobile `390×844` PWA)                               | `tests/e2e/planner.spec.ts`                                  |
+| Delhi fixture oracle (`80 → 32 µg·h/m³`, `2.08 → 0.24 kg CO₂`, pickup locked)                   | `tests/domain/planning.test.ts`                              |
 | Live numeric typing (`8` → `12` km = `3.12 → 0.36 kg CO₂`), walk `0 kg CO₂`, HEPA/incense rules | `tests/domain/planning.test.ts`, `tests/e2e/planner.spec.ts` |
-| Caution rule (`≥101` general, `>50` extra caution) & missing/stale handling | `tests/domain/planning.test.ts` |
-| Live CAMS adapter (512 KB cap, cache, 429/timeout stale fallback, unavailable) | `tests/server/adapters.test.ts` |
-| Gemini JSON schema, semantic guard, client/prompt cache & rules fallback | `tests/server/adapters.test.ts` |
-| HTTP security headers & rate limiting (400/413/429) | `next.config.ts`, `tests/server/adapters.test.ts` |
-| WCAG 2.0 A/AA accessibility scan on `/` and `/methodology` (0 serious/critical) | `tests/e2e/planner.spec.ts` |
+| Caution rule (`≥101` general, `>50` extra caution) & missing/stale handling                     | `tests/domain/planning.test.ts`                              |
+| Live CAMS adapter (512 KB cap, cache, 429/timeout stale fallback, unavailable)                  | `tests/server/adapters.test.ts`                              |
+| Gemini JSON schema, semantic guard, client/prompt cache & rules fallback                        | `tests/server/adapters.test.ts`                              |
+| HTTP security headers & rate limiting (400/413/429)                                             | `next.config.ts`, `tests/server/adapters.test.ts`            |
+| WCAG 2.0 A/AA accessibility scan on `/` and `/methodology` (0 serious/critical)                 | `tests/e2e/planner.spec.ts`                                  |

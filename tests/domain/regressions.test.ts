@@ -224,4 +224,20 @@ describe("grounded household narratives", () => {
     expect(comparison.recommendedEstimate).toBeNull();
     expect(comparison.deltaKgCo2).toBe(0);
   });
+
+  it("retains negative deltaKgCo2 when a high-occupancy carpool emits less than a long bus detour", () => {
+    const comparison = computeCommuteComparison(
+      {
+        ...DEFAULT_HOUSEHOLD_INPUTS,
+        oneWayKm: 8,
+        carPassengers: 6,
+        busOneWayKm: 50,
+        availableModes: ["bus"],
+      },
+      "bus",
+    );
+    expect(comparison.selectedMode).toBe("bus");
+    expect(comparison.deltaKgCo2).not.toBeNull();
+    expect(comparison.deltaKgCo2!).toBeLessThan(0);
+  });
 });

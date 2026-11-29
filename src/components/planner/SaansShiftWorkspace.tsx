@@ -11,10 +11,14 @@ import { RoutineLedger } from "@/components/planner/RoutineLedger";
 import { WhyThisDrawer } from "@/components/planner/WhyThisDrawer";
 import { usePlannerController } from "@/hooks/usePlannerController";
 
-function getStatusBadge(mode: "fixture" | "fresh" | "stale" | "unavailable") {
+function getStatusBadge(
+  mode: "fixture" | "fresh" | "stale" | "unavailable",
+  isLoadingForecast: boolean,
+) {
   if (mode === "fixture") return { label: "Demo (synthetic)", className: "tag tag-demo" };
   if (mode === "fresh") return { label: "Live CAMS", className: "tag tag-live" };
   if (mode === "stale") return { label: "Stale forecast", className: "tag tag-caution" };
+  if (isLoadingForecast) return { label: "Loading forecast", className: "tag tag-demo" };
   return { label: "Unavailable", className: "tag tag-unavailable" };
 }
 
@@ -26,7 +30,7 @@ function getStatusBadge(mode: "fixture" | "fresh" | "stale" | "unavailable") {
 export function SaansShiftWorkspace() {
   const c = usePlannerController();
   const { plan } = c;
-  const statusBadge = getStatusBadge(plan.snapshot.mode);
+  const statusBadge = getStatusBadge(plan.snapshot.mode, c.isLoadingForecast);
 
   return (
     <main className="broadsheet-shell">
@@ -127,6 +131,7 @@ export function SaansShiftWorkspace() {
           pickupSupportedByPlan={c.pickupSupportedByPlan}
           hasEligibleWalkShift={c.hasEligibleWalkShift}
           effectivePreviewingWalk={c.effectivePreviewingWalk}
+          isLoading={c.isLoadingForecast}
           extraClassName={c.mobileTab !== "dispatch" ? "mobile-tab-hidden" : ""}
           onPreviewWalk={c.previewWalk}
           onDismissWalkPreview={c.dismissWalkPreview}

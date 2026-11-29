@@ -22,27 +22,25 @@ export { buildFactBundle } from "@/domain/evidence";
 export { buildRulesBrief } from "@/domain/brief";
 export { buildCommunityNote } from "@/domain/community";
 
-function buildTimelines(
-  inputs: HouseholdInputs,
-  dayOffset: 0 | 1,
-  exposure: ExposureComparison,
-  commute: CommuteComparison,
-): { baseline: ScheduleEvent[]; proposed: ScheduleEvent[] } {
-  const commuteStart = Math.min(
-    inputs.walkStartMin + inputs.walkDurationMin + 30,
-    inputs.pickupStartMin - 60,
-  );
-  const fixedPickup = (note = "Locked fixed commitment — never moved"): ScheduleEvent => ({
+function createFixedPickupEvent(inputs: HouseholdInputs): ScheduleEvent {
+  return {
     id: "pickup",
     title: "School pickup",
     kind: "fixed",
     fixed: true,
     startMin: inputs.pickupStartMin,
     durationMin: inputs.pickupDurationMin,
-    note,
-  });
+    note: "Locked fixed commitment — never moved",
+  };
+}
 
-  const baseline: ScheduleEvent[] = [
+function buildBaselineEvents(
+  inputs: HouseholdInputs,
+  dayOffset: 0 | 1,
+  commuteStart: number,
+  baselineCarLabel: string,
+): ScheduleEvent[] {
+  return [
     {
       id: "walk",
       title: "Outdoor walk",
@@ -58,7 +56,7 @@ function buildTimelines(
     },
     {
       id: "commute",
-      title: `Commute (${commute.options[0]!.label})`,
+      title: `Commute (${baselineCarLabel})`,
       kind: "commute",
       fixed: false,
       startMin: commuteStart,
@@ -67,10 +65,18 @@ function buildTimelines(
         inputs.carPassengers === 1 ? "occupant" : "occupants"
       })`,
     },
-    fixedPickup(),
+    createFixedPickupEvent(inputs),
   ];
+}
 
-  const proposed: ScheduleEvent[] = [
+function buildProposedEvents(
+  inputs: HouseholdInputs,
+  commuteStart: number,
+  baselineCarLabel: string,
+  exposure: ExposureComparison,
+  commute: CommuteComparison,
+): ScheduleEvent[] {
+  return [
     {
       id: "walk",
       title: exposure.applied
@@ -88,15 +94,30 @@ function buildTimelines(
       id: "commute",
       title: commute.applied
         ? `Commute (${commute.selectedEstimate.label})`
-        : `Commute (${commute.options[0]!.label})`,
+        : `Commute (${baselineCarLabel})`,
       kind: "commute",
       fixed: false,
       startMin: commuteStart,
       durationMin: 45,
       note: commute.applied ? "Switched from petrol hatchback" : "Unchanged from baseline",
     },
-    fixedPickup(),
+    createFixedPickupEvent(inputs),
   ];
+}
+
+function buildTimelines(
+  inputs: HouseholdInputs,
+  dayOffset: 0 | 1,
+  exposure: ExposureComparison,
+  commute: CommuteComparison,
+): { baseline: ScheduleEvent[]; proposed: ScheduleEvent[] } {
+  const commuteStart = Math.min(
+    inputs.walkStartMin + inputs.walkDurationMin + 30,
+    inputs.pickupStartMin - 60,
+  );
+  const baselineCarLabel = commute.options[0]!.label;
+  const baseline = buildBaselineEvents(inputs, dayOffset, commuteStart, baselineCarLabel);
+  const proposed = buildProposedEvents(inputs, commuteStart, baselineCarLabel, exposure, commute);
 
   baseline.sort((a, b) => a.startMin - b.startMin);
   proposed.sort((a, b) => a.startMin - b.startMin);

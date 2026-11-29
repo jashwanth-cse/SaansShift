@@ -3,13 +3,17 @@ import { ipv4HttpsGet } from "@/server/forecast-transport";
 export { MAX_UPSTREAM_BYTES } from "@/server/forecast-transport";
 import { z } from "zod";
 import { CITIES } from "@/data/cities";
+import { HOUR_MS } from "@/domain/constants";
 import type { CityId, ForecastSnapshot, HourlyPoint } from "@/domain/types";
 
+/** Upstream Open-Meteo Air Quality endpoint (CAMS Global ~45 km model). */
 export const OPEN_METEO_AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality";
+/** Maximum upstream request timeout for live forecast fetches (ms). */
 export const FORECAST_TIMEOUT_MS = 4_000;
-export const FRESH_TTL_MS = 15 * 60_000; // 15 minutes
-export const STALE_MAX_AGE_MS = 3 * 3600_000; // 3 hours
-const HOUR_MS = 3_600_000;
+/** Duration a live normalized forecast snapshot stays fresh (ms). */
+export const FRESH_TTL_MS = 15 * 60_000;
+/** Maximum age for stale-snapshot fallback when upstream calls fail (ms). */
+export const STALE_MAX_AGE_MS = 3 * HOUR_MS;
 const MAX_DATE_MS = 8_640_000_000_000_000;
 
 const OpenMeteoPayloadSchema = z.object({

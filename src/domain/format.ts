@@ -1,6 +1,6 @@
-/** Presentation of calculated values without turning unknown values into zero. */
 /**
- * Formats a finite number to `decimals` fixed decimal places, or `"Unknown"` if missing.
+ * Formats a finite number to `decimals` fixed decimal places, or `"Unknown"` if missing,
+ * without turning unknown values into zero.
  */
 export function formatRounded(value: number | null, decimals: number): string {
   if (value === null || !Number.isFinite(value)) return "Unknown";

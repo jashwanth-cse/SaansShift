@@ -3,6 +3,7 @@ import { isAllowlistedCity } from "@/data/cities";
 import { fetchCityForecast } from "@/server/forecast";
 import { MemoryRateLimiter, getClientRateLimitKey } from "@/server/rate-limit";
 
+/** Force dynamic route rendering for live per-city forecast requests. */
 export const dynamic = "force-dynamic";
 
 const airLimiter = new MemoryRateLimiter({ maxRequests: 60, windowMs: 60_000 });

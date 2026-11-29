@@ -1,5 +1,9 @@
 import type { HouseholdInputs, IndoorAction } from "@/domain/types";
 
+/**
+ * Select ordered, source-backed indoor actions tailored to household ventilation,
+ * particle air cleaner availability, combustion sources, and outdoor AQI elevation.
+ */
 export function selectIndoorActions(
   inputs: Pick<HouseholdInputs, "hasVentedExhaust" | "hasAirCleaner" | "usesIncenseOrSmoke">,
   outdoorElevated: boolean,

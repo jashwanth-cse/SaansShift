@@ -30,13 +30,11 @@ Consumer air-quality apps stop at a city-wide red AQI badge. SaansShift models d
 2. **Outdoor Timing Optimization (`src/domain/exposure.ts`):**
    - Computes an ambient **PM₂.₅ exposure proxy** (`µg·h/m³ = Σ hourly modeled PM₂.₅ × overlapHours`) across exact UTC intervals displayed in `Asia/Kolkata`.
    - Scans 30-minute candidate windows inside the user's flexible range, skips locked events and past hours, and recommends a shift only when improvement reaches at least **15%** and **5 µg/m³** time-weighted average (`8:00–8:30 AM → 12:00–12:30 PM`, **`80 → 32 µg·h/m³`**, **60% lower**), with a safe **Preview → Dismiss / Apply → Undo** loop.
-   - Enforces a **Caution Guard**: if overlapping `Modelled US AQI ≥ 101` (or `> 50` under *Extra caution*) or hourly data is missing (`Unknown`), indoor/postpone guidance stays primary.
+   - Enforces a **Caution Guard**: if overlapping `Modelled US AQI ≥ 101` (or `> 50` under _Extra caution_) or hourly data is missing (`Unknown`), indoor/postpone guidance stays primary.
 3. **Independent Commute Emissions (`src/domain/commute.ts`):** Calculates direct round-trip tailpipe CO₂ per traveler (`2.08 → 0.24 kg CO₂` for an `8 km` solo petrol hatchback → intracity bus swap) independently of outdoor timing, updating live as distance or occupants change.
 4. **Adaptive Home Actions & Constrained GenAI (`src/data/indoorCatalog.ts`, `src/server/gemini.ts`):** Adapts indoor steps to kitchen exhaust, HEPA cleaner, and incense inputs, then constrains **`gemini-3.5-flash-lite`** strictly as a grounded decision editor over a bounded `FactBundle` — with deterministic **Rules-based brief** fallback.
 
 ---
-
-## How the Solution Works
 
 ## Product Screenshots
 
@@ -92,11 +90,11 @@ flowchart LR
 
 SaansShift never hides static mocks behind a "live" badge:
 
-| Mode | Source & Behavior | Provenance Label in UI |
-| --- | --- | --- |
-| **Live Forecast (`Live`)** | Real-time hourly `pm2_5` & `us_aqi` fetched server-side from **Open-Meteo (`domains=cams_global`, ~45 km)** across **Delhi, Noida, Gurugram, Lucknow, and Chennai**, cached 15 min with up to 3h stale-snapshot fallback and an explicit `Unavailable` error state. | `Live CAMS` / `Stale forecast` / `Unavailable` |
-| **Synthetic Scenarios (`Demo`)** | Deterministic 24-hour Delhi profiles (`oracle`, `high_aqi`, `missing_hour`) kept intentionally for offline evaluation, reproducible `80 → 32 µg·h/m³` verification, and edge-case testing. | `Demo (synthetic)` |
-| **All Calculations (`src/domain/*`)** | Recomputed live from current user inputs (`walkStartMin`, `walkDurationMin`, `walkWindowStartMin/EndMin`, `oneWayKm`, `busOneWayKm`, `carPassengers`, `preference`, `hasVentedExhaust`, `hasAirCleaner`, `usesIncenseOrSmoke`) and selected forecast hours. | Updated immediately on every input change |
+| Mode                                   | Source & Behavior                                                                                                                                                                                                                                                                                                         | Provenance Label in UI                                              |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| **Live Forecast (`Live`)**             | Real-time hourly `pm2_5` & `us_aqi` fetched server-side from **Open-Meteo (`domains=cams_global`, ~45 km)** across **Delhi, Noida, Gurugram, Lucknow, and Chennai**, cached 15 min with up to 3h stale-snapshot fallback and an explicit `Unavailable` error state.                                                       | `Live CAMS` / `Stale forecast` / `Unavailable`                      |
+| **Synthetic Scenarios (`Demo`)**       | Deterministic 24-hour Delhi profiles (`oracle`, `high_aqi`, `missing_hour`) kept intentionally for offline evaluation, reproducible `80 → 32 µg·h/m³` verification, and edge-case testing.                                                                                                                                | `Demo (synthetic)`                                                  |
+| **All Calculations (`src/domain/*`)**  | Recomputed live from current user inputs (`walkStartMin`, `walkDurationMin`, `walkWindowStartMin/EndMin`, `oneWayKm`, `busOneWayKm`, `carPassengers`, `preference`, `hasVentedExhaust`, `hasAirCleaner`, `usesIncenseOrSmoke`) and selected forecast hours.                                                               | Updated immediately on every input change                           |
 | **Grounded Brief (`POST /api/brief`)** | Dynamically calls **`gemini-3.5-flash-lite`** on the live server-recomputed `FactBundle` (inspectable on screen under **"Prompt & fact bundle sent to Gemini"**). Falls back cleanly to deterministic **Rules-based brief** only when `GEMINI_API_KEY` is omitted, upstream times out, or output fails safety validation. | `Gemini-ranked brief (gemini-3.5-flash-lite)` / `Rules-based brief` |
 
 ---
@@ -141,10 +139,10 @@ Open [`http://127.0.0.1:3000`](http://127.0.0.1:3000).
 cp .env.example .env.local
 ```
 
-| Variable | Required | Default | Purpose |
-| --- | --- | --- | --- |
+| Variable         | Required | Default                          | Purpose                                                     |
+| ---------------- | -------- | -------------------------------- | ----------------------------------------------------------- |
 | `GEMINI_API_KEY` | Optional | Empty (uses `Rules-based brief`) | Server-only Google Gemini API key used by `POST /api/brief` |
-| `GEMINI_MODEL` | Optional | `gemini-3.5-flash-lite` | Gemini model ID for grounded brief ranking |
+| `GEMINI_MODEL`   | Optional | `gemini-3.5-flash-lite`          | Gemini model ID for grounded brief ranking                  |
 
 ---
 
@@ -155,7 +153,7 @@ npm run lint                  # ESLint + React hooks validation
 npm run typecheck             # Strict TypeScript compiler check
 npm test                      # Vitest domain, API, adapter, and security test suites
 npm audit --audit-level=high  # Supply-chain vulnerability check
-npm run build                 # Production Next.js build + /manifest.webmanifest
+npm run build                 # Production Next.js build, /manifest.webmanifest, and SHA-256 CSP sealing
 npm run test:e2e              # Playwright desktop (1440x900) & mobile (390x844) + WCAG 2.0 AA Axe scans
 npm run smoke:providers       # Live Open-Meteo & Gemini / fallback provider smoke test
 ```
@@ -166,11 +164,12 @@ npm run smoke:providers       # Live Open-Meteo & Gemini / fallback provider smo
 
 ```text
 src/
-├── domain/          # Pure TypeScript planners, exposure proxy, CO2 math, UTC/IST time utils
+├── domain/          # Pure TypeScript planners, exposure proxy, CO2 math, evidence, brief rules, UTC/IST time utils
 ├── data/            # Allowlisted cities, synthetic benchmark scenarios, EPA/WHO catalog, sources
-├── server/          # Open-Meteo adapter, Gemini client/validator/cache, IP rate limiter
+├── hooks/           # Controller hook, persisted/API Zod contracts, and pure draft state helpers
+├── server/          # Open-Meteo adapter, bounded transport, Gemini client/validator/cache, rate limiter
 ├── app/             # Next.js App Router pages (/, /methodology, manifest.ts) & API routes
-└── components/      # Modular planner UI (Dispatch, ForecastStrip, RoutineLedger, IndoorAndBriefPanel, MobileBottomNav)
+└── components/      # Modular planner UI (LeadRecommendation, ForecastStrip, RoutineLedger, IndoorAndBriefPanel, WhyThisDrawer, MobileBottomNav)
 tests/
 ├── domain/          # Deterministic oracle, edge-hour, commute, and indoor action tests
 ├── server/          # Adapter normalization, cache/stale fallback, and route validation tests
@@ -188,6 +187,7 @@ tests/
 ## Assumptions, Limitations & Scientific Boundaries
 
 ### Explicit Modeling Assumptions
+
 - **Regional ~45 km Grid Resolution:** Live forecasts from [Open-Meteo Air Quality API](https://open-meteo.com/en/docs/air-quality-api) (`domains=cams_global`) represent regional CAMS ENSEMBLE model grid cells (~45 km) — not street-level monitors, hyperlocal corridors, or indoor air concentration sensors.
 - **Exposure Timing Proxy Only:** `µg·h/m³` captures ambient concentration-time overlap across modeled hours as a relative timing comparison tool; it does not estimate inhaled dose, indoor infiltration, or individual clinical risk. Missing (`null`) hours stay `Unknown` and are never treated as zero.
 - **Modelled US AQI ≠ Official CPCB NAQI:** Provider `us_aqi` is explicitly labeled **Modelled US AQI** and never equated with India's official [CPCB National AQI](https://cpcb.nic.in/displaypdf.php?id=bmF0aW9uYWwtYWlyLXF1YWxpdHktaW5kZXgvQWJvdXRfQVFJLnBkZg%3D%3D), which uses distinct pollutant averaging windows and breakpoints.
@@ -195,6 +195,7 @@ tests/
 - **Candidate Search Stride & Threshold:** Flexible walk shifts evaluate 30-minute increments and trigger only above **15%** and **5 µg/m³** TWA improvement so minor forecast noise does not disrupt household routines.
 
 ### Cited Sources
+
 - **Indoor Guidance:** [U.S. EPA Indoor Particulate Matter](https://www.epa.gov/indoor-air-quality-iaq/sources-indoor-particulate-matter-pm) & [WHO Personal Interventions](https://www.who.int/news-room/questions-and-answers/item/air-pollution-personal-interventions-and-risk-communication).
 - **Outdoor Forecast:** [Open-Meteo Air Quality API (`cams_global`)](https://open-meteo.com/en/docs/air-quality-api) & [CPCB NAQI Reference](https://cpcb.nic.in/displaypdf.php?id=bmF0aW9uYWwtYWlyLXF1YWxpdHktaW5kZXgvQWJvdXRfQVFJLnBkZg%3D%3D).
 - **Transport Factors:** [India GHG Program Road Transport Technical Paper](https://indiaghgp.org/sites/default/files/Road%20Transport%20Technical%20Paper.pdf).
@@ -202,7 +203,6 @@ tests/
 ## Current audit evidence
 
 See [29 November audit](docs/audit-2026-11-29.md) for the baseline, reproduced defects, verification status and limitations. Historical screenshots and Antigravity logs describe earlier revisions. Evaluator scores and deployed parity require independent verification.
-
 
 ### Production CSP and deployment boundary
 

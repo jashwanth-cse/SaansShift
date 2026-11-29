@@ -38,10 +38,6 @@ interface DraftNumberInputProps {
   onCommit: (next: number) => void;
 }
 
-/**
- * Controlled number field keeping a transient string draft while focused so
- * clearing digits during live editing does not immediately snap back.
- */
 function DraftNumberInput({
   id,
   value,
@@ -100,13 +96,7 @@ export interface RoutineDisclosuresProps {
   onChangeDayOffset: (nextDay: 0 | 1) => void;
 }
 
-/**
- * Collapsible commute customization and flexible walk/caution scenario controls.
- */
-export function RoutineDisclosures({
-  mode,
-  fixtureVariant,
-  dayOffset,
+function CommuteSettingsDisclosure({
   inputs,
   selectedCommuteMode,
   busOption,
@@ -115,235 +105,272 @@ export function RoutineDisclosures({
   onApplyCommute,
   onToggleAvailableMode,
   onUpdateInputs,
+}: Pick<
+  RoutineDisclosuresProps,
+  | "inputs"
+  | "selectedCommuteMode"
+  | "busOption"
+  | "walkOption"
+  | "metroOption"
+  | "onApplyCommute"
+  | "onToggleAvailableMode"
+  | "onUpdateInputs"
+>) {
+  return (
+    <details className="disclosure" style={{ marginTop: 0 }}>
+      <summary>Edit commute distance &amp; modes</summary>
+      <div className="disclosure-body">
+        <div className="form-grid">
+          <div className="field">
+            <label htmlFor="one-way-km">Car one-way distance (km)</label>
+            <DraftNumberInput
+              id="one-way-km"
+              min={INPUT_LIMITS.distanceKm.min}
+              max={INPUT_LIMITS.distanceKm.max}
+              step={INPUT_LIMITS.distanceKm.step}
+              describedBy="commute-factors-hint"
+              value={inputs.oneWayKm}
+              onCommit={(val) => onUpdateInputs((prev) => ({ ...prev, oneWayKm: val }))}
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="car-passengers">Car occupants (incl. driver)</label>
+            <DraftNumberInput
+              id="car-passengers"
+              min={INPUT_LIMITS.carPassengers.min}
+              max={INPUT_LIMITS.carPassengers.max}
+              step={INPUT_LIMITS.carPassengers.step}
+              describedBy="commute-factors-hint"
+              integerOnly
+              value={inputs.carPassengers}
+              onCommit={(val) => onUpdateInputs((prev) => ({ ...prev, carPassengers: val }))}
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="bus-one-way-km">
+              Bus one-way km {inputs.busOneWayKm === null ? "(assumed = car)" : "(custom)"}
+            </label>
+            <DraftNumberInput
+              id="bus-one-way-km"
+              min={INPUT_LIMITS.distanceKm.min}
+              max={INPUT_LIMITS.distanceKm.max}
+              step={INPUT_LIMITS.distanceKm.step}
+              describedBy="commute-factors-hint"
+              value={inputs.busOneWayKm ?? inputs.oneWayKm}
+              onCommit={(val) => onUpdateInputs((prev) => ({ ...prev, busOneWayKm: val }))}
+            />
+          </div>
+        </div>
+
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: "6px 16px",
+            marginTop: 10,
+            alignItems: "center",
+          }}
+        >
+          <span className="kicker">Available modes:</span>
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={inputs.availableModes.includes("bus")}
+              onChange={() => onToggleAvailableMode("bus")}
+            />
+            Intracity bus
+          </label>
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={inputs.availableModes.includes("walk")}
+              onChange={() => onToggleAvailableMode("walk")}
+            />
+            Walking (0 kg CO₂)
+          </label>
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={inputs.availableModes.includes("metro")}
+              onChange={() => onToggleAvailableMode("metro")}
+            />
+            Metro / rail (qualitative)
+          </label>
+        </div>
+
+        {(walkOption?.available || metroOption?.available || busOption?.available) && (
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+            {walkOption?.available && (
+              <button
+                type="button"
+                className="btn btn-small"
+                onClick={() => onApplyCommute(selectedCommuteMode === "walk" ? "car" : "walk")}
+              >
+                {selectedCommuteMode === "walk" ? "Undo walking commute" : "Use walking commute"}
+              </button>
+            )}
+            {metroOption?.available && (
+              <button
+                type="button"
+                className="btn btn-small"
+                onClick={() => onApplyCommute(selectedCommuteMode === "metro" ? "car" : "metro")}
+              >
+                {selectedCommuteMode === "metro" ? "Undo metro" : "Use metro (qualitative)"}
+              </button>
+            )}
+          </div>
+        )}
+
+        <p
+          id="commute-factors-hint"
+          className="muted-text"
+          style={{ margin: "8px 0 0", fontSize: "0.78rem" }}
+        >
+          India GHG Program operating factors (hatchback 0.130 kg CO₂/veh-km; intracity bus 0.015161
+          kg CO₂/pax-km). Valid range: 0.5–200 km, 1–6 occupants. Lower CO₂ does not imply lower
+          personal PM₂.₅ exposure.
+        </p>
+      </div>
+    </details>
+  );
+}
+
+function WalkSettingsDisclosure({
+  mode,
+  fixtureVariant,
+  dayOffset,
+  inputs,
+  onUpdateInputs,
   onSelectDemoScenario,
   onChangeDayOffset,
-}: RoutineDisclosuresProps) {
+}: Pick<
+  RoutineDisclosuresProps,
+  | "mode"
+  | "fixtureVariant"
+  | "dayOffset"
+  | "inputs"
+  | "onUpdateInputs"
+  | "onSelectDemoScenario"
+  | "onChangeDayOffset"
+>) {
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 20px" }}>
-      <details className="disclosure" style={{ marginTop: 0 }}>
-        <summary>Edit commute distance &amp; modes</summary>
-        <div className="disclosure-body">
-          <div className="form-grid">
+    <details className="disclosure" style={{ marginTop: 0 }}>
+      <summary>Customize walk hours, caution &amp; scenarios</summary>
+      <div className="disclosure-body">
+        <div className="form-grid">
+          {mode === "fixture" && (
             <div className="field">
-              <label htmlFor="one-way-km">Car one-way distance (km)</label>
-              <DraftNumberInput
-                id="one-way-km"
-                min={INPUT_LIMITS.distanceKm.min}
-                max={INPUT_LIMITS.distanceKm.max}
-                step={INPUT_LIMITS.distanceKm.step}
-                describedBy="commute-factors-hint"
-                value={inputs.oneWayKm}
-                onCommit={(val) => onUpdateInputs((prev) => ({ ...prev, oneWayKm: val }))}
-              />
-            </div>
-
-            <div className="field">
-              <label htmlFor="car-passengers">Car occupants (incl. driver)</label>
-              <DraftNumberInput
-                id="car-passengers"
-                min={INPUT_LIMITS.carPassengers.min}
-                max={INPUT_LIMITS.carPassengers.max}
-                step={INPUT_LIMITS.carPassengers.step}
-                describedBy="commute-factors-hint"
-                integerOnly
-                value={inputs.carPassengers}
-                onCommit={(val) => onUpdateInputs((prev) => ({ ...prev, carPassengers: val }))}
-              />
-            </div>
-
-            <div className="field">
-              <label htmlFor="bus-one-way-km">
-                Bus one-way km {inputs.busOneWayKm === null ? "(assumed = car)" : "(custom)"}
-              </label>
-              <DraftNumberInput
-                id="bus-one-way-km"
-                min={INPUT_LIMITS.distanceKm.min}
-                max={INPUT_LIMITS.distanceKm.max}
-                step={INPUT_LIMITS.distanceKm.step}
-                describedBy="commute-factors-hint"
-                value={inputs.busOneWayKm ?? inputs.oneWayKm}
-                onCommit={(val) => onUpdateInputs((prev) => ({ ...prev, busOneWayKm: val }))}
-              />
-            </div>
-          </div>
-
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: "6px 16px",
-              marginTop: 10,
-              alignItems: "center",
-            }}
-          >
-            <span className="kicker">Available modes:</span>
-            <label className="checkbox-row">
-              <input
-                type="checkbox"
-                checked={inputs.availableModes.includes("bus")}
-                onChange={() => onToggleAvailableMode("bus")}
-              />
-              Intracity bus
-            </label>
-            <label className="checkbox-row">
-              <input
-                type="checkbox"
-                checked={inputs.availableModes.includes("walk")}
-                onChange={() => onToggleAvailableMode("walk")}
-              />
-              Walking (0 kg CO₂)
-            </label>
-            <label className="checkbox-row">
-              <input
-                type="checkbox"
-                checked={inputs.availableModes.includes("metro")}
-                onChange={() => onToggleAvailableMode("metro")}
-              />
-              Metro / rail (qualitative)
-            </label>
-          </div>
-
-          {((walkOption && walkOption.available) ||
-            (metroOption && metroOption.available) ||
-            (busOption && busOption.available)) && (
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-              {walkOption?.available && (
-                <button
-                  type="button"
-                  className="btn btn-small"
-                  onClick={() => onApplyCommute(selectedCommuteMode === "walk" ? "car" : "walk")}
-                >
-                  {selectedCommuteMode === "walk" ? "Undo walking commute" : "Use walking commute"}
-                </button>
-              )}
-              {metroOption?.available && (
-                <button
-                  type="button"
-                  className="btn btn-small"
-                  onClick={() => onApplyCommute(selectedCommuteMode === "metro" ? "car" : "metro")}
-                >
-                  {selectedCommuteMode === "metro" ? "Undo metro" : "Use metro (qualitative)"}
-                </button>
-              )}
+              <label htmlFor="demo-scenario-select">Demo air scenario</label>
+              <select
+                id="demo-scenario-select"
+                value={fixtureVariant}
+                onChange={(e) => onSelectDemoScenario(e.target.value as FixtureVariant)}
+              >
+                <option value="oracle">Typical Delhi winter smog</option>
+                <option value="high_aqi">All-day elevated AQI</option>
+                <option value="missing_hour">Missing midday reading</option>
+              </select>
             </div>
           )}
 
-          <p
-            id="commute-factors-hint"
-            className="muted-text"
-            style={{ margin: "8px 0 0", fontSize: "0.78rem" }}
-          >
-            India GHG Program operating factors (hatchback 0.130 kg CO₂/veh-km; intracity bus
-            0.015161 kg CO₂/pax-km). Valid range: 0.5–200 km, 1–6 occupants. Lower CO₂ does not
-            imply lower personal PM₂.₅ exposure.
-          </p>
-        </div>
-      </details>
-
-      <details className="disclosure" style={{ marginTop: 0 }}>
-        <summary>Customize walk hours, caution &amp; scenarios</summary>
-        <div className="disclosure-body">
-          <div className="form-grid">
-            {mode === "fixture" && (
-              <div className="field">
-                <label htmlFor="demo-scenario-select">Demo air scenario</label>
-                <select
-                  id="demo-scenario-select"
-                  value={fixtureVariant}
-                  onChange={(e) => onSelectDemoScenario(e.target.value as FixtureVariant)}
-                >
-                  <option value="oracle">Typical Delhi winter smog</option>
-                  <option value="high_aqi">All-day elevated AQI</option>
-                  <option value="missing_hour">Missing midday reading</option>
-                </select>
-              </div>
-            )}
-
-            {mode === "live" && (
-              <div className="field">
-                <label htmlFor="planning-day-select">Planning day</label>
-                <select
-                  id="planning-day-select"
-                  value={dayOffset}
-                  onChange={(e) => onChangeDayOffset(Number(e.target.value) as 0 | 1)}
-                >
-                  <option value={0}>Today (IST)</option>
-                  <option value={1}>Tomorrow (IST)</option>
-                </select>
-              </div>
-            )}
-
+          {mode === "live" && (
             <div className="field">
-              <label htmlFor="caution-profile">Caution level</label>
+              <label htmlFor="planning-day-select">Planning day</label>
               <select
-                id="caution-profile"
-                value={inputs.preference}
-                onChange={(e) =>
-                  onUpdateInputs((prev) => ({
-                    ...prev,
-                    preference: e.target.value as HouseholdInputs["preference"],
-                  }))
-                }
+                id="planning-day-select"
+                value={dayOffset}
+                onChange={(e) => onChangeDayOffset(Number(e.target.value) as 0 | 1)}
               >
-                <option value="general">General (indoor at US AQI ≥ 101)</option>
-                <option value="extra_caution">Extra caution (indoor at US AQI &gt; 50)</option>
+                <option value={0}>Today (IST)</option>
+                <option value={1}>Tomorrow (IST)</option>
               </select>
             </div>
+          )}
 
-            <div className="field">
-              <label htmlFor="walk-start">Baseline walk start</label>
-              <input
-                id="walk-start"
-                type="time"
-                value={minutesToTimeInput(inputs.walkStartMin)}
-                onChange={(e) => {
-                  const nextMin = timeInputToMinutes(e.target.value, inputs.walkStartMin);
-                  onUpdateInputs((prev) => ({ ...prev, walkStartMin: nextMin }));
-                }}
-              />
-            </div>
+          <div className="field">
+            <label htmlFor="caution-profile">Caution level</label>
+            <select
+              id="caution-profile"
+              value={inputs.preference}
+              onChange={(e) =>
+                onUpdateInputs((prev) => ({
+                  ...prev,
+                  preference: e.target.value as HouseholdInputs["preference"],
+                }))
+              }
+            >
+              <option value="general">General (indoor at US AQI ≥ 101)</option>
+              <option value="extra_caution">Extra caution (indoor at US AQI &gt; 50)</option>
+            </select>
+          </div>
 
-            <div className="field">
-              <label htmlFor="walk-duration">Walk duration (min)</label>
-              <DraftNumberInput
-                id="walk-duration"
-                min={INPUT_LIMITS.walkDurationMin.min}
-                max={INPUT_LIMITS.walkDurationMin.max}
-                step={INPUT_LIMITS.walkDurationMin.step}
-                integerOnly
-                value={inputs.walkDurationMin}
-                onCommit={(val) => onUpdateInputs((prev) => ({ ...prev, walkDurationMin: val }))}
-              />
-            </div>
+          <div className="field">
+            <label htmlFor="walk-start">Baseline walk start</label>
+            <input
+              id="walk-start"
+              type="time"
+              value={minutesToTimeInput(inputs.walkStartMin)}
+              onChange={(e) => {
+                const nextMin = timeInputToMinutes(e.target.value, inputs.walkStartMin);
+                onUpdateInputs((prev) => ({ ...prev, walkStartMin: nextMin }));
+              }}
+            />
+          </div>
 
-            <div className="field">
-              <label htmlFor="window-start">Flexible window start</label>
-              <input
-                id="window-start"
-                type="time"
-                value={minutesToTimeInput(inputs.walkWindowStartMin)}
-                onChange={(e) => {
-                  const nextMin = timeInputToMinutes(e.target.value, inputs.walkWindowStartMin);
-                  onUpdateInputs((prev) => ({ ...prev, walkWindowStartMin: nextMin }));
-                }}
-              />
-            </div>
+          <div className="field">
+            <label htmlFor="walk-duration">Walk duration (min)</label>
+            <DraftNumberInput
+              id="walk-duration"
+              min={INPUT_LIMITS.walkDurationMin.min}
+              max={INPUT_LIMITS.walkDurationMin.max}
+              step={INPUT_LIMITS.walkDurationMin.step}
+              integerOnly
+              value={inputs.walkDurationMin}
+              onCommit={(val) => onUpdateInputs((prev) => ({ ...prev, walkDurationMin: val }))}
+            />
+          </div>
 
-            <div className="field">
-              <label htmlFor="window-end">Flexible window end</label>
-              <input
-                id="window-end"
-                type="time"
-                value={minutesToTimeInput(inputs.walkWindowEndMin)}
-                onChange={(e) => {
-                  const nextMin = timeInputToMinutes(e.target.value, inputs.walkWindowEndMin);
-                  onUpdateInputs((prev) => ({ ...prev, walkWindowEndMin: nextMin }));
-                }}
-              />
-            </div>
+          <div className="field">
+            <label htmlFor="window-start">Flexible window start</label>
+            <input
+              id="window-start"
+              type="time"
+              value={minutesToTimeInput(inputs.walkWindowStartMin)}
+              onChange={(e) => {
+                const nextMin = timeInputToMinutes(e.target.value, inputs.walkWindowStartMin);
+                onUpdateInputs((prev) => ({ ...prev, walkWindowStartMin: nextMin }));
+              }}
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="window-end">Flexible window end</label>
+            <input
+              id="window-end"
+              type="time"
+              value={minutesToTimeInput(inputs.walkWindowEndMin)}
+              onChange={(e) => {
+                const nextMin = timeInputToMinutes(e.target.value, inputs.walkWindowEndMin);
+                onUpdateInputs((prev) => ({ ...prev, walkWindowEndMin: nextMin }));
+              }}
+            />
           </div>
         </div>
-      </details>
+      </div>
+    </details>
+  );
+}
+
+/**
+ * Collapsible commute customization and flexible walk/caution scenario controls.
+ */
+export function RoutineDisclosures(props: RoutineDisclosuresProps) {
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 20px" }}>
+      <CommuteSettingsDisclosure {...props} />
+      <WalkSettingsDisclosure {...props} />
     </div>
   );
 }

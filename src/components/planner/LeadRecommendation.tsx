@@ -14,6 +14,7 @@ export interface LeadRecommendationProps {
   pickupSupportedByPlan: boolean;
   hasEligibleWalkShift: boolean;
   effectivePreviewingWalk: boolean;
+  isLoading?: boolean;
   extraClassName?: string;
   onPreviewWalk: () => void;
   onDismissWalkPreview: () => void;
@@ -35,6 +36,7 @@ export function LeadRecommendation({
   pickupSupportedByPlan,
   hasEligibleWalkShift,
   effectivePreviewingWalk,
+  isLoading = false,
   extraClassName = "",
   onPreviewWalk,
   onDismissWalkPreview,
@@ -58,11 +60,13 @@ export function LeadRecommendation({
           pickupSupportedByPlan={pickupSupportedByPlan}
           hasEligibleWalkShift={hasEligibleWalkShift}
           effectivePreviewingWalk={effectivePreviewingWalk}
+          isLoading={isLoading}
         />
       </div>
 
       <LeadActionControls
         mode={snapshot.mode}
+        isLoading={isLoading}
         hasEligibleWalkShift={hasEligibleWalkShift}
         applied={exposure.applied}
         effectivePreviewingWalk={effectivePreviewingWalk}
@@ -77,17 +81,7 @@ export function LeadRecommendation({
   );
 }
 
-function LeadHeadlineBody({
-  snapshot,
-  exposure,
-  walkStartMin,
-  baselineWalkRange,
-  candidateWalkRange,
-  pickupStart12h,
-  pickupSupportedByPlan,
-  hasEligibleWalkShift,
-  effectivePreviewingWalk,
-}: {
+interface LeadBodyProps {
   snapshot: ComputedPlan["snapshot"];
   exposure: ComputedPlan["exposure"];
   walkStartMin: number;
@@ -97,19 +91,126 @@ function LeadHeadlineBody({
   pickupSupportedByPlan: boolean;
   hasEligibleWalkShift: boolean;
   effectivePreviewingWalk: boolean;
-}) {
-  if (snapshot.mode === "unavailable") {
-    return (
-      <>
-        <div className="hero-kicker-row">
-          <span className="tag tag-unavailable">Forecast unavailable</span>
-        </div>
-        <h2 className="hero-headline">Live forecast is unavailable right now.</h2>
-        <p className="hero-impact-text">
-          {snapshot.reason ?? "Could not load regional forecast data."} Open the synthetic Delhi
-          demo to review a household plan, or retry.
+  isLoading: boolean;
+}
+
+function LeadLoadingCard({ cityLabel }: { cityLabel: string }) {
+  return (
+    <>
+      <div className="hero-kicker-row">
+        <span className="tag tag-demo">Loading forecast</span>
+      </div>
+      <h2 className="hero-headline">Loading live forecast…</h2>
+      <p className="hero-impact-text">Fetching hourly modeled PM₂.₅ and US AQI for {cityLabel}.</p>
+    </>
+  );
+}
+
+function LeadUnavailableCard({ reason }: { reason?: string }) {
+  return (
+    <>
+      <div className="hero-kicker-row">
+        <span className="tag tag-unavailable">Forecast unavailable</span>
+      </div>
+      <h2 className="hero-headline">Live forecast is unavailable right now.</h2>
+      <p className="hero-impact-text">
+        {reason ?? "Could not load regional forecast data."} Open the synthetic Delhi demo to review
+        a household plan, or retry.
+      </p>
+    </>
+  );
+}
+
+function LeadShiftCard({
+  snapshot,
+  exposure,
+  baselineWalkRange,
+  candidateWalkRange,
+  pickupStart12h,
+  pickupSupportedByPlan,
+  effectivePreviewingWalk,
+}: Omit<LeadBodyProps, "walkStartMin" | "hasEligibleWalkShift" | "isLoading">) {
+  const candidate = exposure.candidate!;
+  const stateLabel = exposure.applied
+    ? "Applied"
+    : effectivePreviewingWalk
+      ? "Previewed"
+      : "Suggested";
+  const isBaselineElevated =
+    exposure.baselineMaxUsAqi !== null && exposure.baselineMaxUsAqi >= US_AQI_GENERAL_CAUTION;
+
+  return (
+    <>
+      <div className="hero-kicker-row">
+        <span
+          className={
+            exposure.applied || effectivePreviewingWalk || !isBaselineElevated
+              ? "teal-dot"
+              : "caution-dot"
+          }
+          aria-hidden="true"
+        />
+        <span
+          className="kicker"
+          style={exposure.applied || effectivePreviewingWalk ? { color: "var(--teal)" } : undefined}
+          data-testid="walk-state-label"
+        >
+          {stateLabel}
+        </span>
+        <span className="kicker" style={{ color: "var(--ink-secondary)" }}>
+          · {snapshot.mode === "fixture" ? "Synthetic Delhi scenario" : snapshot.cityLabel}
+        </span>
+      </div>
+
+      <h2 className="hero-headline">
+        {exposure.applied
+          ? `Walk moved to ${formatMinAs12h(candidate.startMin)}.`
+          : `Move your walk to ${formatMinAs12h(candidate.startMin)}.`}
+      </h2>
+
+      <p className="hero-time-row tabular-nums">
+        <span className="time-old-strike">{baselineWalkRange}</span>{" "}
+        <span aria-hidden="true">→</span>{" "}
+        <span className="time-new-teal">{candidateWalkRange}</span>
+      </p>
+
+      <p className="hero-impact-text">
+        <strong>{Math.round(exposure.percentLower ?? 0)}% lower</strong> modeled outdoor exposure
+        proxy for this walk.
+      </p>
+
+      <p className="hero-metric-line tabular-nums" data-testid="lead-metric-line">
+        {exposure.applied
+          ? "Current plan impact"
+          : effectivePreviewingWalk
+            ? "Previewed impact (not yet applied)"
+            : "Suggested impact"}
+        :{" "}
+        <strong style={{ color: "var(--ink-primary)" }}>
+          {formatProxyIntOrDec(exposure.baselineProxy)} →{" "}
+          {formatProxyIntOrDec(candidate.proxyUgHm3)} µg·h/m³
+        </strong>
+        {" · "}Modelled US AQI: {candidate.maxUsAqi ?? "Unknown"}
+      </p>
+
+      {pickupSupportedByPlan && (
+        <p className="hero-anchor-line">
+          <LockIcon />
+          <span>School pickup stays at {pickupStart12h}</span>
         </p>
-      </>
+      )}
+    </>
+  );
+}
+
+function LeadHeadlineBody(props: LeadBodyProps) {
+  const { snapshot, exposure, hasEligibleWalkShift, candidateWalkRange, isLoading } = props;
+
+  if (snapshot.mode === "unavailable") {
+    return isLoading ? (
+      <LeadLoadingCard cityLabel={snapshot.cityLabel} />
+    ) : (
+      <LeadUnavailableCard reason={snapshot.reason} />
     );
   }
 
@@ -134,78 +235,7 @@ function LeadHeadlineBody({
   }
 
   if (hasEligibleWalkShift && exposure.candidate && candidateWalkRange) {
-    const stateLabel = exposure.applied
-      ? "Applied"
-      : effectivePreviewingWalk
-        ? "Previewed"
-        : "Suggested";
-    const isBaselineElevated =
-      exposure.baselineMaxUsAqi !== null && exposure.baselineMaxUsAqi >= US_AQI_GENERAL_CAUTION;
-
-    return (
-      <>
-        <div className="hero-kicker-row">
-          <span
-            className={
-              exposure.applied || effectivePreviewingWalk || !isBaselineElevated
-                ? "teal-dot"
-                : "caution-dot"
-            }
-            aria-hidden="true"
-          />
-          <span
-            className="kicker"
-            style={
-              exposure.applied || effectivePreviewingWalk ? { color: "var(--teal)" } : undefined
-            }
-            data-testid="walk-state-label"
-          >
-            {stateLabel}
-          </span>
-          <span className="kicker" style={{ color: "var(--ink-secondary)" }}>
-            · {snapshot.mode === "fixture" ? "Synthetic Delhi scenario" : snapshot.cityLabel}
-          </span>
-        </div>
-
-        <h2 className="hero-headline">
-          {exposure.applied
-            ? `Walk moved to ${formatMinAs12h(exposure.candidate.startMin)}.`
-            : `Move your walk to ${formatMinAs12h(exposure.candidate.startMin)}.`}
-        </h2>
-
-        <p className="hero-time-row tabular-nums">
-          <span className="time-old-strike">{baselineWalkRange}</span>{" "}
-          <span aria-hidden="true">→</span>{" "}
-          <span className="time-new-teal">{candidateWalkRange}</span>
-        </p>
-
-        <p className="hero-impact-text">
-          <strong>{Math.round(exposure.percentLower ?? 0)}% lower</strong> modeled outdoor exposure
-          proxy for this walk.
-        </p>
-
-        <p className="hero-metric-line tabular-nums" data-testid="lead-metric-line">
-          {exposure.applied
-            ? "Current plan impact"
-            : effectivePreviewingWalk
-              ? "Previewed impact (not yet applied)"
-              : "Suggested impact"}
-          :{" "}
-          <strong style={{ color: "var(--ink-primary)" }}>
-            {formatProxyIntOrDec(exposure.baselineProxy)} →{" "}
-            {formatProxyIntOrDec(exposure.candidate.proxyUgHm3)} µg·h/m³
-          </strong>
-          {" · "}Modelled US AQI: {exposure.candidate.maxUsAqi ?? "Unknown"}
-        </p>
-
-        {pickupSupportedByPlan && (
-          <p className="hero-anchor-line">
-            <LockIcon />
-            <span>School pickup stays at {pickupStart12h}</span>
-          </p>
-        )}
-      </>
-    );
+    return <LeadShiftCard {...props} />;
   }
 
   if (exposure.cautionPrimaryIndoor) {
@@ -226,10 +256,10 @@ function LeadHeadlineBody({
             {exposure.candidate.maxUsAqi ?? "Unknown"}).
           </p>
         )}
-        {pickupSupportedByPlan && (
+        {props.pickupSupportedByPlan && (
           <p className="hero-anchor-line">
             <LockIcon />
-            <span>School pickup stays at {pickupStart12h}</span>
+            <span>School pickup stays at {props.pickupStart12h}</span>
           </p>
         )}
       </>
@@ -243,17 +273,19 @@ function LeadHeadlineBody({
           No shift available
         </span>
       </div>
-      <h2 className="hero-headline">Keep your walk at {formatMinAs12h(walkStartMin)} for now.</h2>
+      <h2 className="hero-headline">
+        Keep your walk at {formatMinAs12h(props.walkStartMin)} for now.
+      </h2>
       <p className="hero-impact-text">{exposure.reason}</p>
       {exposure.baselineProxy !== null && (
         <p className="hero-metric-line tabular-nums">
           Current walk exposure proxy: {formatProxyIntOrDec(exposure.baselineProxy)} µg·h/m³
         </p>
       )}
-      {pickupSupportedByPlan && (
+      {props.pickupSupportedByPlan && (
         <p className="hero-anchor-line">
           <LockIcon />
-          <span>School pickup stays at {pickupStart12h}</span>
+          <span>School pickup stays at {props.pickupStart12h}</span>
         </p>
       )}
     </>
@@ -262,6 +294,7 @@ function LeadHeadlineBody({
 
 function LeadActionControls({
   mode,
+  isLoading,
   hasEligibleWalkShift,
   applied,
   effectivePreviewingWalk,
@@ -273,6 +306,7 @@ function LeadActionControls({
   onRetryLive,
 }: {
   mode: ComputedPlan["snapshot"]["mode"];
+  isLoading: boolean;
   hasEligibleWalkShift: boolean;
   applied: boolean;
   effectivePreviewingWalk: boolean;
@@ -289,9 +323,11 @@ function LeadActionControls({
         <button type="button" className="btn btn-primary btn-mobile-full" onClick={onSelectDemo}>
           Open Delhi demo
         </button>
-        <button type="button" className="btn btn-mobile-full" onClick={onRetryLive}>
-          Retry live forecast
-        </button>
+        {!isLoading && (
+          <button type="button" className="btn btn-mobile-full" onClick={onRetryLive}>
+            Retry live forecast
+          </button>
+        )}
       </div>
     );
   }

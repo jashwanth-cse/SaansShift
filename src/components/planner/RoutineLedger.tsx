@@ -43,263 +43,126 @@ export interface RoutineLedgerProps {
   onResetPlan: () => void;
 }
 
-/**
- * Hairline-divided routine ledger comparing baseline vs. proposed schedules across
- * outdoor walk timing, round-trip commute emissions, and locked fixed commitments.
- */
-export function RoutineLedger({
-  plan,
-  mode,
-  fixtureVariant,
-  dayOffset,
-  inputs,
+function formatDeltaPhrase(deltaKgCo2: number): string {
+  return deltaKgCo2 >= 0
+    ? `${formatRounded(deltaKgCo2, 2)} kg lower`
+    : `${formatRounded(Math.abs(deltaKgCo2), 2)} kg higher`;
+}
+
+function RoutineWalkRow({
+  exposure,
   baselineWalkRange,
   candidateWalkRange,
-  pickupRange,
   hasEligibleWalkShift,
   effectivePreviewingWalk,
-  suggestedCommuteOption,
-  effectivePreviewingCommute,
-  busOption,
-  walkOption,
-  metroOption,
-  extraClassName = "",
   onPreviewWalk,
   onDismissWalkPreview,
   onApplyWalk,
   onUndoWalk,
-  onPreviewCommute,
-  onDismissCommutePreview,
-  onApplyCommute,
-  onUndoCommute,
-  onToggleAvailableMode,
-  onUpdateInputs,
-  onSelectDemoScenario,
-  onChangeDayOffset,
-  onResetPlan,
-}: RoutineLedgerProps) {
-  const { exposure, commute } = plan;
+}: Pick<
+  RoutineLedgerProps,
+  | "baselineWalkRange"
+  | "candidateWalkRange"
+  | "hasEligibleWalkShift"
+  | "effectivePreviewingWalk"
+  | "onPreviewWalk"
+  | "onDismissWalkPreview"
+  | "onApplyWalk"
+  | "onUndoWalk"
+> & { exposure: ComputedPlan["exposure"] }) {
   const walkChanged = effectivePreviewingWalk || exposure.applied;
-  const commuteChanged = effectivePreviewingCommute || commute.applied;
+  const statusLabel = exposure.applied
+    ? "Applied"
+    : effectivePreviewingWalk
+      ? "Previewed"
+      : hasEligibleWalkShift
+        ? "Shift suggested"
+        : exposure.cautionPrimaryIndoor
+          ? "Caution"
+          : "Current";
 
   return (
-    <section
-      id="routine"
-      tabIndex={-1}
-      className={`routine-section ${extraClassName}`.trim()}
-      aria-labelledby="routine-heading"
+    <li
+      className={`routine-row ${walkChanged ? "routine-row-changed" : ""}`}
+      data-testid="timeline-walk-row"
     >
-      <div className="routine-header">
-        <h2 id="routine-heading" className="editorial-h2">
-          {dayOffset === 1 ? "Tomorrow's routine" : "Today's routine"}
-        </h2>
-        <span className="kicker">3 scheduled blocks</span>
+      <div className="routine-title-block">
+        <span className="routine-title">Outdoor walk</span>
+        <span
+          className="kicker"
+          style={{
+            color: walkChanged
+              ? "var(--teal)"
+              : exposure.cautionPrimaryIndoor
+                ? "var(--amber)"
+                : "var(--ink-secondary)",
+          }}
+        >
+          {statusLabel}
+        </span>
       </div>
 
-      <ul className="routine-rows" data-testid="routine-timeline">
-        {/* Row 1: Outdoor walk */}
-        <li
-          className={`routine-row ${walkChanged ? "routine-row-changed" : ""}`}
-          data-testid="timeline-walk-row"
-        >
-          <div className="routine-title-block">
-            <span className="routine-title">Outdoor walk</span>
-            <span
-              className="kicker"
-              style={{
-                color: walkChanged
-                  ? "var(--teal)"
-                  : exposure.cautionPrimaryIndoor
-                    ? "var(--amber)"
-                    : "var(--ink-secondary)",
-              }}
-            >
-              {exposure.applied
-                ? "Applied"
-                : effectivePreviewingWalk
-                  ? "Previewed"
-                  : hasEligibleWalkShift
-                    ? "Shift suggested"
-                    : exposure.cautionPrimaryIndoor
-                      ? "Caution"
-                      : "Current"}
+      <div className="tabular-nums">
+        {walkChanged ? (
+          <span>
+            <span className="muted-text" style={{ textDecoration: "line-through" }}>
+              {baselineWalkRange}
+            </span>{" "}
+            → <strong style={{ color: "var(--teal)" }}>{candidateWalkRange}</strong>
+          </span>
+        ) : (
+          <span>{baselineWalkRange}</span>
+        )}
+      </div>
+
+      <div className="tabular-nums" style={{ fontSize: "0.88rem" }}>
+        {walkChanged ? (
+          <>
+            <strong>
+              {formatProxyIntOrDec(exposure.baselineProxy)} →{" "}
+              {formatProxyIntOrDec(exposure.candidate!.proxyUgHm3)} µg·h/m³
+            </strong>{" "}
+            <span className="muted-text">
+              ({Math.round(exposure.percentLower ?? 0)}% lower ·{" "}
+              {exposure.applied ? "Current plan" : "Previewed"})
             </span>
-          </div>
+          </>
+        ) : (
+          <span>
+            {formatProxyIntOrDec(exposure.baselineProxy)} µg·h/m³
+            {hasEligibleWalkShift && exposure.candidate
+              ? ` · Suggested ${candidateWalkRange} (${formatProxyIntOrDec(exposure.candidate.proxyUgHm3)} µg·h/m³)`
+              : ""}
+          </span>
+        )}
+      </div>
 
-          <div className="tabular-nums">
-            {walkChanged ? (
-              <span>
-                <span className="muted-text" style={{ textDecoration: "line-through" }}>
-                  {baselineWalkRange}
-                </span>{" "}
-                → <strong style={{ color: "var(--teal)" }}>{candidateWalkRange}</strong>
-              </span>
-            ) : (
-              <span>{baselineWalkRange}</span>
-            )}
-          </div>
-
-          <div className="tabular-nums" style={{ fontSize: "0.88rem" }}>
-            {walkChanged ? (
-              <>
-                <strong>
-                  {formatProxyIntOrDec(exposure.baselineProxy)} →{" "}
-                  {formatProxyIntOrDec(exposure.candidate!.proxyUgHm3)} µg·h/m³
-                </strong>{" "}
-                <span className="muted-text">
-                  ({Math.round(exposure.percentLower ?? 0)}% lower ·{" "}
-                  {exposure.applied ? "Current plan" : "Previewed"})
-                </span>
-              </>
-            ) : (
-              <span>
-                {formatProxyIntOrDec(exposure.baselineProxy)} µg·h/m³
-                {hasEligibleWalkShift && exposure.candidate
-                  ? ` · Suggested ${candidateWalkRange} (${formatProxyIntOrDec(exposure.candidate.proxyUgHm3)} µg·h/m³)`
-                  : ""}
-              </span>
-            )}
-          </div>
-
-          <div className="routine-actions">
-            {hasEligibleWalkShift &&
-              (exposure.applied ? (
-                <button type="button" className="btn btn-small" onClick={onUndoWalk}>
-                  Undo
-                </button>
-              ) : effectivePreviewingWalk ? (
-                <>
-                  <button type="button" className="btn btn-primary btn-small" onClick={onApplyWalk}>
-                    Apply change
-                  </button>
-                  <button type="button" className="btn btn-small" onClick={onDismissWalkPreview}>
-                    Dismiss
-                  </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn-secondary-teal btn-small"
-                  onClick={onPreviewWalk}
-                >
-                  Preview change
-                </button>
-              ))}
-          </div>
-        </li>
-
-        {/* Row 2: Commute */}
-        <li
-          className={`routine-row ${commuteChanged ? "routine-row-changed" : ""}`}
-          data-testid="timeline-commute-row"
-        >
-          <div className="routine-title-block">
-            <span className="routine-title">Commute</span>
-            <span
-              className="kicker"
-              style={{ color: commuteChanged ? "var(--teal)" : "var(--ink-secondary)" }}
-            >
-              {commute.applied
-                ? "Applied"
-                : effectivePreviewingCommute
-                  ? "Previewed"
-                  : suggestedCommuteOption
-                    ? "Route alternative"
-                    : "Current"}
-            </span>
-          </div>
-
-          <CommuteModeCell
-            commute={commute}
-            inputs={inputs}
-            effectivePreviewingCommute={effectivePreviewingCommute}
-            suggestedCommuteOption={suggestedCommuteOption}
-          />
-
-          <div role="status" aria-live="polite" aria-atomic="true">
-            <CommuteMetricCell
-              commute={commute}
-              effectivePreviewingCommute={effectivePreviewingCommute}
-              suggestedCommuteOption={suggestedCommuteOption}
-            />
-          </div>
-
-          <div className="routine-actions">
-            {commute.applied ? (
-              <button type="button" className="btn btn-small" onClick={onUndoCommute}>
-                Undo
+      <div className="routine-actions">
+        {hasEligibleWalkShift &&
+          (exposure.applied ? (
+            <button type="button" className="btn btn-small" onClick={onUndoWalk}>
+              Undo
+            </button>
+          ) : effectivePreviewingWalk ? (
+            <>
+              <button type="button" className="btn btn-primary btn-small" onClick={onApplyWalk}>
+                Apply change
               </button>
-            ) : effectivePreviewingCommute && suggestedCommuteOption ? (
-              <>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-small"
-                  onClick={() => onApplyCommute(suggestedCommuteOption.mode)}
-                >
-                  Apply change
-                </button>
-                <button type="button" className="btn btn-small" onClick={onDismissCommutePreview}>
-                  Dismiss
-                </button>
-              </>
-            ) : (
-              suggestedCommuteOption && (
-                <button
-                  type="button"
-                  className="btn btn-secondary-teal btn-small"
-                  onClick={onPreviewCommute}
-                >
-                  Preview change
-                </button>
-              )
-            )}
-          </div>
-        </li>
-
-        {/* Row 3: Locked School Pickup */}
-        <li className="routine-row" data-testid="timeline-pickup-row">
-          <div className="routine-title-block">
-            <span className="routine-title">School pickup</span>
-            <span className="kicker">Fixed anchor</span>
-          </div>
-
-          <div className="tabular-nums">{pickupRange}</div>
-
-          <div className="muted-text" style={{ fontSize: "0.86rem" }}>
-            Fixed commitment — never moved
-          </div>
-
-          <div className="routine-actions">
-            <span className="tag">
-              <LockIcon />
-              Locked
-            </span>
-          </div>
-        </li>
-      </ul>
-
-      <div className="routine-footer">
-        <RoutineDisclosures
-          mode={mode}
-          fixtureVariant={fixtureVariant}
-          dayOffset={dayOffset}
-          inputs={inputs}
-          selectedCommuteMode={commute.selectedMode}
-          busOption={busOption}
-          walkOption={walkOption}
-          metroOption={metroOption}
-          onApplyCommute={onApplyCommute}
-          onToggleAvailableMode={onToggleAvailableMode}
-          onUpdateInputs={onUpdateInputs}
-          onSelectDemoScenario={onSelectDemoScenario}
-          onChangeDayOffset={onChangeDayOffset}
-        />
-
-        <button type="button" className="btn-link" onClick={onResetPlan}>
-          Reset plan
-        </button>
+              <button type="button" className="btn btn-small" onClick={onDismissWalkPreview}>
+                Dismiss
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-secondary-teal btn-small"
+              onClick={onPreviewWalk}
+            >
+              Preview change
+            </button>
+          ))}
       </div>
-    </section>
+    </li>
   );
 }
 
@@ -341,6 +204,28 @@ function CommuteModeCell({
   );
 }
 
+function CommuteComparisonLine({
+  baselineKgCo2,
+  targetKgCo2,
+  suffix,
+}: {
+  baselineKgCo2: number;
+  targetKgCo2: number;
+  suffix: string;
+}) {
+  const delta = baselineKgCo2 - targetKgCo2;
+  return (
+    <div className="tabular-nums" style={{ fontSize: "0.88rem" }}>
+      <strong>
+        {formatRounded(baselineKgCo2, 2)} → {formatRounded(targetKgCo2, 2)} kg CO₂
+      </strong>{" "}
+      <span className="muted-text">
+        ({formatDeltaPhrase(delta)} {suffix})
+      </span>
+    </div>
+  );
+}
+
 function CommuteMetricCell({
   commute,
   effectivePreviewingCommute,
@@ -351,21 +236,13 @@ function CommuteMetricCell({
   suggestedCommuteOption: CommuteModeEstimate | null;
 }) {
   if (commute.applied) {
-    if (commute.selectedEstimate.roundTripKgCo2 !== null && commute.deltaKgCo2 !== null) {
+    if (commute.selectedEstimate.roundTripKgCo2 !== null) {
       return (
-        <div className="tabular-nums" style={{ fontSize: "0.88rem" }}>
-          <strong>
-            {formatRounded(commute.baselineKgCo2, 2)} →{" "}
-            {formatRounded(commute.selectedEstimate.roundTripKgCo2, 2)} kg CO₂
-          </strong>{" "}
-          <span className="muted-text">
-            (
-            {commute.deltaKgCo2 >= 0
-              ? `${formatRounded(commute.deltaKgCo2, 2)} kg lower`
-              : `${formatRounded(Math.abs(commute.deltaKgCo2), 2)} kg higher`}{" "}
-            · Current plan)
-          </span>
-        </div>
+        <CommuteComparisonLine
+          baselineKgCo2={commute.baselineKgCo2}
+          targetKgCo2={commute.selectedEstimate.roundTripKgCo2}
+          suffix="· Current plan"
+        />
       );
     }
     return (
@@ -376,21 +253,13 @@ function CommuteMetricCell({
   }
 
   if (effectivePreviewingCommute && suggestedCommuteOption) {
-    if (suggestedCommuteOption.roundTripKgCo2 !== null) {
-      return (
-        <div className="tabular-nums" style={{ fontSize: "0.88rem" }}>
-          <strong>
-            {formatRounded(commute.baselineKgCo2, 2)} →{" "}
-            {formatRounded(suggestedCommuteOption.roundTripKgCo2, 2)} kg CO₂
-          </strong>{" "}
-          <span className="muted-text">
-            ({formatRounded(commute.baselineKgCo2 - suggestedCommuteOption.roundTripKgCo2, 2)} kg
-            lower · Previewed)
-          </span>
-        </div>
-      );
-    }
-    return (
+    return suggestedCommuteOption.roundTripKgCo2 !== null ? (
+      <CommuteComparisonLine
+        baselineKgCo2={commute.baselineKgCo2}
+        targetKgCo2={suggestedCommuteOption.roundTripKgCo2}
+        suffix="· Previewed"
+      />
+    ) : (
       <div className="tabular-nums" style={{ fontSize: "0.88rem" }}>
         <span>{suggestedCommuteOption.qualitativeNote}</span>
       </div>
@@ -399,18 +268,11 @@ function CommuteMetricCell({
 
   if (suggestedCommuteOption && suggestedCommuteOption.roundTripKgCo2 !== null) {
     return (
-      <div className="tabular-nums" style={{ fontSize: "0.88rem" }}>
-        <span>
-          <strong>
-            {formatRounded(commute.baselineKgCo2, 2)} →{" "}
-            {formatRounded(suggestedCommuteOption.roundTripKgCo2, 2)} kg CO₂
-          </strong>{" "}
-          <span className="muted-text">
-            ({formatRounded(commute.baselineKgCo2 - suggestedCommuteOption.roundTripKgCo2, 2)} kg
-            lower via {suggestedCommuteOption.label.toLowerCase()})
-          </span>
-        </span>
-      </div>
+      <CommuteComparisonLine
+        baselineKgCo2={commute.baselineKgCo2}
+        targetKgCo2={suggestedCommuteOption.roundTripKgCo2}
+        suffix={`via ${suggestedCommuteOption.label.toLowerCase()}`}
+      />
     );
   }
 
@@ -418,5 +280,205 @@ function CommuteMetricCell({
     <div className="tabular-nums" style={{ fontSize: "0.88rem" }}>
       <span>{formatRounded(commute.baselineKgCo2, 2)} kg CO₂</span>
     </div>
+  );
+}
+
+function RoutineCommuteRow({
+  commute,
+  inputs,
+  suggestedCommuteOption,
+  effectivePreviewingCommute,
+  onPreviewCommute,
+  onDismissCommutePreview,
+  onApplyCommute,
+  onUndoCommute,
+}: Pick<
+  RoutineLedgerProps,
+  | "inputs"
+  | "suggestedCommuteOption"
+  | "effectivePreviewingCommute"
+  | "onPreviewCommute"
+  | "onDismissCommutePreview"
+  | "onApplyCommute"
+  | "onUndoCommute"
+> & { commute: ComputedPlan["commute"] }) {
+  const commuteChanged = effectivePreviewingCommute || commute.applied;
+
+  return (
+    <li
+      className={`routine-row ${commuteChanged ? "routine-row-changed" : ""}`}
+      data-testid="timeline-commute-row"
+    >
+      <div className="routine-title-block">
+        <span className="routine-title">Commute</span>
+        <span
+          className="kicker"
+          style={{ color: commuteChanged ? "var(--teal)" : "var(--ink-secondary)" }}
+        >
+          {commute.applied
+            ? "Applied"
+            : effectivePreviewingCommute
+              ? "Previewed"
+              : suggestedCommuteOption
+                ? "Route alternative"
+                : "Current"}
+        </span>
+      </div>
+
+      <CommuteModeCell
+        commute={commute}
+        inputs={inputs}
+        effectivePreviewingCommute={effectivePreviewingCommute}
+        suggestedCommuteOption={suggestedCommuteOption}
+      />
+
+      <div role="status" aria-live="polite" aria-atomic="true">
+        <CommuteMetricCell
+          commute={commute}
+          effectivePreviewingCommute={effectivePreviewingCommute}
+          suggestedCommuteOption={suggestedCommuteOption}
+        />
+      </div>
+
+      <div className="routine-actions">
+        {commute.applied ? (
+          <button type="button" className="btn btn-small" onClick={onUndoCommute}>
+            Undo
+          </button>
+        ) : effectivePreviewingCommute && suggestedCommuteOption ? (
+          <>
+            <button
+              type="button"
+              className="btn btn-primary btn-small"
+              onClick={() => onApplyCommute(suggestedCommuteOption.mode)}
+            >
+              Apply change
+            </button>
+            <button type="button" className="btn btn-small" onClick={onDismissCommutePreview}>
+              Dismiss
+            </button>
+          </>
+        ) : (
+          suggestedCommuteOption && (
+            <button
+              type="button"
+              className="btn btn-secondary-teal btn-small"
+              onClick={onPreviewCommute}
+            >
+              Preview change
+            </button>
+          )
+        )}
+      </div>
+    </li>
+  );
+}
+
+/**
+ * Hairline-divided routine ledger comparing baseline vs. proposed schedules across
+ * outdoor walk timing, round-trip commute emissions, and locked fixed commitments.
+ */
+export function RoutineLedger(props: RoutineLedgerProps) {
+  const {
+    plan,
+    mode,
+    fixtureVariant,
+    dayOffset,
+    inputs,
+    pickupRange,
+    suggestedCommuteOption,
+    busOption,
+    walkOption,
+    metroOption,
+    extraClassName = "",
+    onApplyCommute,
+    onToggleAvailableMode,
+    onUpdateInputs,
+    onSelectDemoScenario,
+    onChangeDayOffset,
+    onResetPlan,
+  } = props;
+
+  return (
+    <section
+      id="routine"
+      tabIndex={-1}
+      className={`routine-section ${extraClassName}`.trim()}
+      aria-labelledby="routine-heading"
+    >
+      <div className="routine-header">
+        <h2 id="routine-heading" className="editorial-h2">
+          {dayOffset === 1 ? "Tomorrow's routine" : "Today's routine"}
+        </h2>
+        <span className="kicker">3 scheduled blocks</span>
+      </div>
+
+      <ul className="routine-rows" data-testid="routine-timeline">
+        <RoutineWalkRow
+          exposure={plan.exposure}
+          baselineWalkRange={props.baselineWalkRange}
+          candidateWalkRange={props.candidateWalkRange}
+          hasEligibleWalkShift={props.hasEligibleWalkShift}
+          effectivePreviewingWalk={props.effectivePreviewingWalk}
+          onPreviewWalk={props.onPreviewWalk}
+          onDismissWalkPreview={props.onDismissWalkPreview}
+          onApplyWalk={props.onApplyWalk}
+          onUndoWalk={props.onUndoWalk}
+        />
+
+        <RoutineCommuteRow
+          commute={plan.commute}
+          inputs={inputs}
+          suggestedCommuteOption={suggestedCommuteOption}
+          effectivePreviewingCommute={props.effectivePreviewingCommute}
+          onPreviewCommute={props.onPreviewCommute}
+          onDismissCommutePreview={props.onDismissCommutePreview}
+          onApplyCommute={onApplyCommute}
+          onUndoCommute={props.onUndoCommute}
+        />
+
+        <li className="routine-row" data-testid="timeline-pickup-row">
+          <div className="routine-title-block">
+            <span className="routine-title">School pickup</span>
+            <span className="kicker">Fixed anchor</span>
+          </div>
+
+          <div className="tabular-nums">{pickupRange}</div>
+
+          <div className="muted-text" style={{ fontSize: "0.86rem" }}>
+            Fixed commitment — never moved
+          </div>
+
+          <div className="routine-actions">
+            <span className="tag">
+              <LockIcon />
+              Locked
+            </span>
+          </div>
+        </li>
+      </ul>
+
+      <div className="routine-footer">
+        <RoutineDisclosures
+          mode={mode}
+          fixtureVariant={fixtureVariant}
+          dayOffset={dayOffset}
+          inputs={inputs}
+          selectedCommuteMode={plan.commute.selectedMode}
+          busOption={busOption}
+          walkOption={walkOption}
+          metroOption={metroOption}
+          onApplyCommute={onApplyCommute}
+          onToggleAvailableMode={onToggleAvailableMode}
+          onUpdateInputs={onUpdateInputs}
+          onSelectDemoScenario={onSelectDemoScenario}
+          onChangeDayOffset={onChangeDayOffset}
+        />
+
+        <button type="button" className="btn-link" onClick={onResetPlan}>
+          Reset plan
+        </button>
+      </div>
+    </section>
   );
 }

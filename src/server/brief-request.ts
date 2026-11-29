@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { HouseholdInputsSchema, SelectionSchema } from "@/domain/validation";
 
+/** Strict schema for incoming `POST /api/brief` request payloads. */
 export const BriefRequestSchema = z
   .object({
     mode: z.enum(["fixture", "live"]),

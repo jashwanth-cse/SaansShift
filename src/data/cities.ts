@@ -1,5 +1,6 @@
 import type { CityId, CityMeta } from "@/domain/types";
 
+/** Server-allowlisted Indian cities and CAMS forecast coordinates. */
 export const CITIES: Record<CityId, CityMeta> = {
   delhi: {
     id: "delhi",
@@ -38,8 +39,10 @@ export const CITIES: Record<CityId, CityMeta> = {
   },
 };
 
+/** Ordered list of supported cities for UI selectors. */
 export const CITY_LIST: CityMeta[] = Object.values(CITIES);
 
+/** Type guard verifying that a query parameter matches an allowlisted city ID. */
 export function isAllowlistedCity(value: string): value is CityId {
   return Object.prototype.hasOwnProperty.call(CITIES, value);
 }

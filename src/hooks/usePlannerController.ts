@@ -1,17 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CITY_LIST } from "@/data/cities";
-import { DEFAULT_HOUSEHOLD_INPUTS, getDelhiFixtureSnapshot } from "@/data/fixtures";
-import { MINUTE_MS } from "@/domain/constants";
+import { DEFAULT_HOUSEHOLD_INPUTS } from "@/data/fixtures";
 import { computeHouseholdPlan } from "@/domain/planner";
-import {
-  formatMinAs12h,
-  formatMinRange12h,
-  getIstDayStartMs,
-  intervalsOverlap,
-  istMinutesToUtcMs,
-} from "@/domain/time";
 import type {
   CityId,
   CommuteMode,
@@ -22,57 +13,19 @@ import type {
   ResolvedBrief,
 } from "@/domain/types";
 import type { MobileTab } from "@/components/planner/MobileBottomNav";
+import { BriefResponseSchema, ForecastSnapshotSchema } from "@/hooks/planner-contracts";
 import {
-  BriefResponseSchema,
-  ForecastSnapshotSchema,
-  PersistedDraftSchema,
-} from "@/hooks/planner-contracts";
-
-const STORAGE_KEY = "saansshift.draft.v1";
-const DRAFT_SCHEMA_VERSION = 1;
-
-interface PersistedDraft {
-  version: number;
-  mode: "fixture" | "live";
-  fixtureVariant: FixtureVariant;
-  cityId: CityId;
-  dayOffset: 0 | 1;
-  inputs: HouseholdInputs;
-  selection: DraftSelection;
-}
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-}
-
-const DEFAULT_SELECTION: DraftSelection = {
-  applyWalkShift: false,
-  selectedCommuteMode: "car",
-  selectedIndoorActionId: null,
-};
-
-function defaultDayOffsetForLiveNow(nowMs: number, walkWindowEndMin: number): 0 | 1 {
-  const istDayStart = getIstDayStartMs(nowMs);
-  return nowMs >= istDayStart + walkWindowEndMin * MINUTE_MS ? 1 : 0;
-}
-
-function buildUnavailableClientSnapshot(cityId: CityId, reason: string): ForecastSnapshot {
-  return {
-    mode: "unavailable",
-    cityId,
-    cityLabel: CITY_LIST.find((c) => c.id === cityId)?.label ?? cityId,
-    provider: "Open-Meteo (CAMS Global)",
-    resolution: "CAMS ENSEMBLE (~45 km global model grid)",
-    fetchedAtMs: null,
-    validFromMs: null,
-    validToMs: null,
-    referenceNowMs: Date.now(),
-    version: `unavailable-${cityId}-${Date.now()}`,
-    reason,
-    hourly: [],
-  };
-}
+  type BeforeInstallPromptEvent,
+  DEFAULT_SELECTION,
+  DRAFT_SCHEMA_VERSION,
+  buildUnavailableClientSnapshot,
+  clearPersistedDraft,
+  computeDerivedPlanView,
+  defaultDayOffsetForLiveNow,
+  loadPersistedDraft,
+  resolveActiveSnapshot,
+  savePersistedDraft,
+} from "@/hooks/planner-state";
 
 /**
  * Manages planner household state, localStorage draft recovery, live Open-Meteo fetching
@@ -85,19 +38,18 @@ export function usePlannerController() {
   const [dayOffset, setDayOffset] = useState<0 | 1>(0);
   const [inputs, setInputs] = useState<HouseholdInputs>(DEFAULT_HOUSEHOLD_INPUTS);
   const [selection, setSelection] = useState<DraftSelection>(DEFAULT_SELECTION);
-  const [draftRevision, setDraftRevision] = useState<number>(1);
 
-  const [isPreviewingWalk, setIsPreviewingWalk] = useState<boolean>(false);
-  const [isPreviewingCommute, setIsPreviewingCommute] = useState<boolean>(false);
+  const [isPreviewingWalk, setIsPreviewingWalk] = useState(false);
+  const [isPreviewingCommute, setIsPreviewingCommute] = useState(false);
   const [liveSnapshot, setLiveSnapshot] = useState<ForecastSnapshot | null>(null);
-  const [isLoadingForecast, setIsLoadingForecast] = useState<boolean>(false);
+  const [isLoadingForecast, setIsLoadingForecast] = useState(false);
 
   const [briefResult, setBriefResult] = useState<ResolvedBrief | null>(null);
-  const [isLoadingBrief, setIsLoadingBrief] = useState<boolean>(false);
+  const [isLoadingBrief, setIsLoadingBrief] = useState(false);
   const [planNotice, setPlanNotice] = useState<string | null>(null);
   const [briefError, setBriefError] = useState<string | null>(null);
 
-  const [whyOpen, setWhyOpen] = useState<boolean>(false);
+  const [whyOpen, setWhyOpen] = useState(false);
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "fallback">("idle");
   const [mobileTab, setMobileTab] = useState<MobileTab>("dispatch");
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -125,28 +77,19 @@ export function usePlannerController() {
     let cancelled = false;
     void Promise.resolve().then(() => {
       if (cancelled) return;
-      try {
-        const raw = window.localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const result = PersistedDraftSchema.safeParse(JSON.parse(raw));
-          if (result.success) {
-            const parsed = result.data;
-            setFixtureVariant(parsed.fixtureVariant);
-            setCityId(parsed.cityId);
-            setDayOffset(parsed.dayOffset);
-            setInputs(parsed.inputs);
-            setSelection(parsed.selection);
-            if (parsed.mode === "live") {
-              setMode("live");
-              void loadLiveForecast(parsed.cityId, parsed.dayOffset);
-            }
-          }
+      const saved = loadPersistedDraft();
+      if (saved) {
+        setFixtureVariant(saved.fixtureVariant);
+        setCityId(saved.cityId);
+        setDayOffset(saved.dayOffset);
+        setInputs(saved.inputs);
+        setSelection(saved.selection);
+        if (saved.mode === "live") {
+          setMode("live");
+          void loadLiveForecast(saved.cityId, saved.dayOffset);
         }
-      } catch {
-        // Ignore malformed localStorage drafts so cold launch always succeeds
-      } finally {
-        hydratedRef.current = true;
       }
+      hydratedRef.current = true;
     });
     return () => {
       cancelled = true;
@@ -156,42 +99,42 @@ export function usePlannerController() {
 
   useEffect(() => {
     if (!hydratedRef.current) return;
-    try {
-      const payload: PersistedDraft = {
-        version: DRAFT_SCHEMA_VERSION,
-        mode,
-        fixtureVariant,
-        cityId,
-        dayOffset,
-        inputs,
-        selection,
-      };
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-    } catch {
-      // Ignore storage quota errors in restricted browsing modes
-    }
+    savePersistedDraft({
+      version: DRAFT_SCHEMA_VERSION,
+      mode,
+      fixtureVariant,
+      cityId,
+      dayOffset,
+      inputs,
+      selection,
+    });
   }, [mode, fixtureVariant, cityId, dayOffset, inputs, selection]);
 
-  const activeSnapshot: ForecastSnapshot = useMemo(() => {
-    if (mode === "fixture") return getDelhiFixtureSnapshot(fixtureVariant);
-    if (liveSnapshot && liveSnapshot.cityId === cityId) return liveSnapshot;
-    return buildUnavailableClientSnapshot(
-      cityId,
-      isLoadingForecast ? "Loading live forecast…" : "Live forecast not loaded yet.",
-    );
-  }, [mode, fixtureVariant, liveSnapshot, cityId, isLoadingForecast]);
-
+  const activeSnapshot = useMemo(
+    () => resolveActiveSnapshot(mode, fixtureVariant, liveSnapshot, cityId, isLoadingForecast),
+    [mode, fixtureVariant, liveSnapshot, cityId, isLoadingForecast],
+  );
   const plan = useMemo(
     () => computeHouseholdPlan(activeSnapshot, inputs, selection, dayOffset),
     [activeSnapshot, inputs, selection, dayOffset],
   );
+  const derived = computeDerivedPlanView(
+    plan,
+    inputs,
+    dayOffset,
+    isPreviewingWalk,
+    isPreviewingCommute,
+  );
 
-  function bumpDraftRevision() {
-    draftRevisionRef.current += 1;
-    setDraftRevision((prev) => prev + 1);
+  function invalidateBriefState() {
     briefRequestTokenRef.current += 1;
     setIsLoadingBrief(false);
     setBriefResult(null);
+  }
+
+  function bumpDraftRevision() {
+    draftRevisionRef.current += 1;
+    invalidateBriefState();
     setPlanNotice(null);
     setBriefError(null);
     setCopyStatus("idle");
@@ -200,9 +143,7 @@ export function usePlannerController() {
   async function loadLiveForecast(targetCity: CityId, explicitDayOffset?: 0 | 1) {
     const reqToken = ++airRequestTokenRef.current;
     const sentRevision = draftRevisionRef.current;
-    briefRequestTokenRef.current += 1;
-    setIsLoadingBrief(false);
-    setBriefResult(null);
+    invalidateBriefState();
     setIsLoadingForecast(true);
     setPlanNotice(null);
 
@@ -212,15 +153,14 @@ export function usePlannerController() {
       });
       const parsed = ForecastSnapshotSchema.safeParse(await response.json());
       if (reqToken !== airRequestTokenRef.current) return;
-      briefRequestTokenRef.current += 1;
-      setIsLoadingBrief(false);
-      setBriefResult(null);
+      invalidateBriefState();
 
       if (parsed.success && parsed.data.cityId === targetCity) {
-        const data = parsed.data;
-        setLiveSnapshot(data);
+        setLiveSnapshot(parsed.data);
         if (explicitDayOffset === undefined && sentRevision === draftRevisionRef.current) {
-          setDayOffset(defaultDayOffsetForLiveNow(data.referenceNowMs, inputs.walkWindowEndMin));
+          setDayOffset(
+            defaultDayOffsetForLiveNow(parsed.data.referenceNowMs, inputs.walkWindowEndMin),
+          );
         }
       } else {
         setLiveSnapshot(
@@ -229,23 +169,20 @@ export function usePlannerController() {
       }
     } catch {
       if (reqToken === airRequestTokenRef.current) {
-        briefRequestTokenRef.current += 1;
-        setIsLoadingBrief(false);
-        setBriefResult(null);
+        invalidateBriefState();
         setLiveSnapshot(
           buildUnavailableClientSnapshot(targetCity, "Network error while fetching live forecast."),
         );
       }
     } finally {
-      if (reqToken === airRequestTokenRef.current) {
-        setIsLoadingForecast(false);
-      }
+      if (reqToken === airRequestTokenRef.current) setIsLoadingForecast(false);
     }
   }
 
   async function handleExplainMyPlan() {
     const reqToken = ++briefRequestTokenRef.current;
     const sentMode = mode;
+    const sentRevision = draftRevisionRef.current;
     setIsLoadingBrief(true);
     setBriefError(null);
     setPlanNotice(null);
@@ -258,7 +195,7 @@ export function usePlannerController() {
           mode,
           fixtureVariant,
           dayOffset,
-          draftRevision,
+          draftRevision: sentRevision,
           forecastVersion: activeSnapshot.version,
           inputs,
           selection,
@@ -269,16 +206,12 @@ export function usePlannerController() {
       const rawData: unknown = await response.json();
       if (reqToken !== briefRequestTokenRef.current) return;
       const data = BriefResponseSchema.parse(rawData);
-      if (data.draftRevision !== draftRevision || data.plan.snapshot.cityId !== cityId) {
+      if (data.draftRevision !== draftRevisionRef.current || data.plan.snapshot.cityId !== cityId) {
         throw new Error("Explanation does not match the active draft");
       }
 
       if (sentMode === "live") {
-        const refreshed: ForecastSnapshot = {
-          ...data.plan.snapshot,
-          hourly: data.plan.hourly,
-        };
-        setLiveSnapshot(refreshed);
+        setLiveSnapshot({ ...data.plan.snapshot, hourly: data.plan.hourly });
       }
       if (data.planChangedFromDraft) {
         setPlanNotice(data.planChangeNotice ?? "Forecast updated and adjusted eligible actions.");
@@ -293,9 +226,7 @@ export function usePlannerController() {
         setBriefError("Could not generate an explanation right now. Please retry.");
       }
     } finally {
-      if (reqToken === briefRequestTokenRef.current) {
-        setIsLoadingBrief(false);
-      }
+      if (reqToken === briefRequestTokenRef.current) setIsLoadingBrief(false);
     }
   }
 
@@ -306,18 +237,17 @@ export function usePlannerController() {
     setFixtureVariant(variant);
     setCityId("delhi");
     setDayOffset(0);
-    setInputs((prev) => ({ ...prev, cityId: "delhi" }));
     setIsPreviewingWalk(false);
     bumpDraftRevision();
   }
 
-  function handleSelectLive(nextCity: CityId = cityId) {
+  function handleSelectLive(targetCity: CityId = cityId) {
     setMode("live");
-    setCityId(nextCity);
-    setInputs((prev) => ({ ...prev, cityId: nextCity }));
+    setCityId(targetCity);
     setIsPreviewingWalk(false);
+    setInputs((prev) => ({ ...prev, cityId: targetCity }));
     bumpDraftRevision();
-    void loadLiveForecast(nextCity);
+    void loadLiveForecast(targetCity);
   }
 
   function handleResetPlan() {
@@ -332,16 +262,7 @@ export function usePlannerController() {
     setIsPreviewingWalk(false);
     setIsPreviewingCommute(false);
     bumpDraftRevision();
-    try {
-      window.localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // Ignore storage errors
-    }
-  }
-
-  function handleUpdateInputs(updater: (prev: HouseholdInputs) => HouseholdInputs) {
-    bumpDraftRevision();
-    setInputs(updater);
+    clearPersistedDraft();
   }
 
   function handleToggleAvailableMode(targetMode: Exclude<CommuteMode, "car">) {
@@ -367,14 +288,9 @@ export function usePlannerController() {
         return;
       }
     } catch {
-      // Fall back to selectable textarea below when clipboard permission is denied
+      // Clipboard permissions may be blocked; display selectable textarea fallback below.
     }
     setCopyStatus("fallback");
-  }
-
-  function handleSelectMobileTab(tab: MobileTab) {
-    setMobileTab(tab);
-    if (typeof window !== "undefined") window.scrollTo(0, 0);
   }
 
   async function handleInstallApp() {
@@ -383,35 +299,6 @@ export function usePlannerController() {
     const choice = await installPrompt.userChoice;
     if (choice.outcome === "accepted") setInstallPrompt(null);
   }
-
-  const { exposure, commute, snapshot } = plan;
-  const hasEligibleWalkShift =
-    exposure.status === "comparable" &&
-    exposure.candidate !== null &&
-    exposure.candidate.eligibleToApply;
-  const effectivePreviewingWalk = isPreviewingWalk && hasEligibleWalkShift && !exposure.applied;
-
-  const walkStartMin =
-    (effectivePreviewingWalk || exposure.applied) && exposure.candidate
-      ? exposure.candidate.startMin
-      : exposure.baselineStartMin;
-  const walkStartMs = istMinutesToUtcMs(snapshot.referenceNowMs, dayOffset, walkStartMin);
-  const pickupStartMs = istMinutesToUtcMs(
-    snapshot.referenceNowMs,
-    dayOffset,
-    inputs.pickupStartMin,
-  );
-  const pickupSupportedByPlan = !intervalsOverlap(
-    walkStartMs,
-    walkStartMs + inputs.walkDurationMin * MINUTE_MS,
-    pickupStartMs,
-    pickupStartMs + inputs.pickupDurationMin * MINUTE_MS,
-  );
-
-  const suggestedCommuteOption =
-    commute.recommendedEstimate && commute.recommendedEstimate.mode !== "car"
-      ? commute.recommendedEstimate
-      : null;
 
   return {
     mode,
@@ -429,25 +316,7 @@ export function usePlannerController() {
     copyStatus,
     mobileTab,
     installPrompt,
-    hasEligibleWalkShift,
-    effectivePreviewingWalk,
-    effectivePreviewingCommute:
-      isPreviewingCommute && !commute.applied && suggestedCommuteOption !== null,
-    suggestedCommuteOption,
-    busOption: commute.options.find((o) => o.mode === "bus"),
-    walkOption: commute.options.find((o) => o.mode === "walk"),
-    metroOption: commute.options.find((o) => o.mode === "metro"),
-    pickupSupportedByPlan,
-    baselineWalkRange: formatMinRange12h(
-      exposure.baselineStartMin,
-      inputs.walkDurationMin,
-      dayOffset,
-    ),
-    candidateWalkRange: exposure.candidate
-      ? formatMinRange12h(exposure.candidate.startMin, inputs.walkDurationMin, dayOffset)
-      : null,
-    pickupRange: formatMinRange12h(inputs.pickupStartMin, inputs.pickupDurationMin, dayOffset),
-    pickupStart12h: formatMinAs12h(inputs.pickupStartMin),
+    ...derived,
     setWhyOpen,
     loadLiveForecast,
     handleSelectDemo,
@@ -455,9 +324,15 @@ export function usePlannerController() {
     handleResetPlan,
     handleExplainMyPlan,
     handleCopyCommunityNote,
-    handleUpdateInputs,
+    handleUpdateInputs: (updater: (prev: HouseholdInputs) => HouseholdInputs) => {
+      bumpDraftRevision();
+      setInputs(updater);
+    },
     handleToggleAvailableMode,
-    handleSelectMobileTab,
+    handleSelectMobileTab: (tab: MobileTab) => {
+      setMobileTab(tab);
+      if (typeof window !== "undefined") window.scrollTo(0, 0);
+    },
     handleInstallApp,
     previewWalk: () => setIsPreviewingWalk(true),
     dismissWalkPreview: () => setIsPreviewingWalk(false),

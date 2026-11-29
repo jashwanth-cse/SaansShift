@@ -58,82 +58,96 @@ function buildFactsById(
   };
 }
 
-function buildFactActionEntries(
+function buildWalkActionEntry(
   inputs: HouseholdInputs,
   dayOffset: 0 | 1,
   exposure: ExposureComparison,
-  commute: CommuteComparison,
-  primaryIndoorAction: IndoorAction,
-  indoorActions: IndoorAction[],
   factsById: Record<EvidenceId, string>,
-): FactActionEntry[] {
+): FactActionEntry {
   const walkCandStr = exposure.candidate
     ? formatMinRangeAsIst(exposure.candidate.startMin, inputs.walkDurationMin, dayOffset)
     : null;
-  const actions: FactActionEntry[] = [];
 
   if (exposure.status === "comparable" && exposure.candidate?.eligibleToApply) {
-    actions.push({
+    return {
       actionId: "shift_walk",
       title: `Move flexible walk to ${walkCandStr}`,
       chosen: exposure.applied,
       allowedReasonKinds: ["exposure_reduction", "fixed_constraint", "data_provenance"],
       allowedEvidenceIds: ["ev_walk_proxy", "ev_pickup_fixed", "ev_forecast_mode"],
       summaryFact: factsById.ev_walk_proxy,
-    });
-  } else {
-    actions.push({
-      actionId: "indoor_postpone_walk",
-      title: "Keep flexible walk indoors or postpone",
-      chosen: true,
-      allowedReasonKinds: ["caution_threshold", "fixed_constraint", "data_provenance"],
-      allowedEvidenceIds: ["ev_walk_caution", "ev_pickup_fixed", "ev_forecast_mode"],
-      summaryFact: factsById.ev_walk_caution,
-    });
+    };
   }
 
+  return {
+    actionId: "indoor_postpone_walk",
+    title: "Keep flexible walk indoors or postpone",
+    chosen: true,
+    allowedReasonKinds: ["caution_threshold", "fixed_constraint", "data_provenance"],
+    allowedEvidenceIds: ["ev_walk_caution", "ev_pickup_fixed", "ev_forecast_mode"],
+    summaryFact: factsById.ev_walk_caution,
+  };
+}
+
+function buildCommuteActionEntry(
+  commute: CommuteComparison,
+  factsById: Record<EvidenceId, string>,
+): FactActionEntry | null {
   if (commute.recommendedMode === "bus" || commute.selectedMode === "bus") {
-    actions.push({
+    return {
       actionId: "switch_commute_bus",
       title: "Compare or switch round trip to intracity bus",
       chosen: commute.selectedMode === "bus",
       allowedReasonKinds: ["commute_emissions", "data_provenance"],
       allowedEvidenceIds: ["ev_commute_co2", "ev_forecast_mode"],
       summaryFact: factsById.ev_commute_co2,
-    });
-  } else if (commute.recommendedMode === "walk" || commute.selectedMode === "walk") {
-    actions.push({
+    };
+  }
+  if (commute.recommendedMode === "walk" || commute.selectedMode === "walk") {
+    return {
       actionId: "switch_commute_walk",
       title: "Compare walking for feasible short commute",
       chosen: commute.selectedMode === "walk",
       allowedReasonKinds: ["commute_emissions", "caution_threshold"],
       allowedEvidenceIds: ["ev_commute_co2", "ev_walk_caution"],
       summaryFact: factsById.ev_commute_co2,
-    });
+    };
   }
+  return null;
+}
 
-  if (primaryIndoorAction.id === "use_vented_exhaust") {
-    actions.push({
-      actionId: "use_vented_exhaust",
-      title: primaryIndoorAction.title,
-      chosen: true,
-      allowedReasonKinds: ["vented_exhaust", "source_reduction"],
-      allowedEvidenceIds: ["ev_indoor_exhaust", "ev_indoor_source"],
-      summaryFact: factsById.ev_indoor_exhaust,
-    });
-  } else {
-    actions.push({
-      actionId: "reduce_indoor_combustion",
-      title: primaryIndoorAction.title,
-      chosen: true,
-      allowedReasonKinds: ["source_reduction", "caution_threshold"],
-      allowedEvidenceIds: ["ev_indoor_exhaust", "ev_indoor_source", "ev_walk_caution"],
-      summaryFact: factsById.ev_indoor_source,
-    });
-  }
+function buildIndoorActionEntries(
+  inputs: HouseholdInputs,
+  primaryIndoorAction: IndoorAction,
+  indoorActions: IndoorAction[],
+  factsById: Record<EvidenceId, string>,
+  currentCount: number,
+): FactActionEntry[] {
+  const entries: FactActionEntry[] = [
+    primaryIndoorAction.id === "use_vented_exhaust"
+      ? {
+          actionId: "use_vented_exhaust",
+          title: primaryIndoorAction.title,
+          chosen: true,
+          allowedReasonKinds: ["vented_exhaust", "source_reduction"],
+          allowedEvidenceIds: ["ev_indoor_exhaust", "ev_indoor_source"],
+          summaryFact: factsById.ev_indoor_exhaust,
+        }
+      : {
+          actionId: "reduce_indoor_combustion",
+          title: primaryIndoorAction.title,
+          chosen: true,
+          allowedReasonKinds: ["source_reduction", "caution_threshold"],
+          allowedEvidenceIds: ["ev_indoor_exhaust", "ev_indoor_source", "ev_walk_caution"],
+          summaryFact: factsById.ev_indoor_source,
+        },
+  ];
 
-  if (indoorActions.some((a) => a.id === "consider_hepa_cleaner") && actions.length < 4) {
-    actions.push({
+  if (
+    indoorActions.some((a) => a.id === "consider_hepa_cleaner") &&
+    currentCount + entries.length < 4
+  ) {
+    entries.push({
       actionId: "consider_hepa_cleaner",
       title: "Particle air cleaner support",
       chosen: inputs.hasAirCleaner,
@@ -143,6 +157,30 @@ function buildFactActionEntries(
     });
   }
 
+  return entries;
+}
+
+function buildFactActionEntries(
+  inputs: HouseholdInputs,
+  dayOffset: 0 | 1,
+  exposure: ExposureComparison,
+  commute: CommuteComparison,
+  primaryIndoorAction: IndoorAction,
+  indoorActions: IndoorAction[],
+  factsById: Record<EvidenceId, string>,
+): FactActionEntry[] {
+  const actions: FactActionEntry[] = [buildWalkActionEntry(inputs, dayOffset, exposure, factsById)];
+  const commuteEntry = buildCommuteActionEntry(commute, factsById);
+  if (commuteEntry) actions.push(commuteEntry);
+  actions.push(
+    ...buildIndoorActionEntries(
+      inputs,
+      primaryIndoorAction,
+      indoorActions,
+      factsById,
+      actions.length,
+    ),
+  );
   return actions;
 }
 
