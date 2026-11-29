@@ -85,6 +85,7 @@ export function RoutineLedger({
   return (
     <section
       id="routine"
+      tabIndex={-1}
       className={`routine-section ${extraClassName}`.trim()}
       aria-labelledby="routine-heading"
     >
@@ -215,11 +216,13 @@ export function RoutineLedger({
             suggestedCommuteOption={suggestedCommuteOption}
           />
 
-          <CommuteMetricCell
-            commute={commute}
-            effectivePreviewingCommute={effectivePreviewingCommute}
-            suggestedCommuteOption={suggestedCommuteOption}
-          />
+          <div role="status" aria-live="polite" aria-atomic="true">
+            <CommuteMetricCell
+              commute={commute}
+              effectivePreviewingCommute={effectivePreviewingCommute}
+              suggestedCommuteOption={suggestedCommuteOption}
+            />
+          </div>
 
           <div className="routine-actions">
             {commute.applied ? (

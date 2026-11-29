@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 
+/** Register the optional offline shell after page load without blocking planner startup. */
 export function PwaRegister() {
   useEffect(() => {
     if (typeof window === "undefined" || !("serviceWorker" in navigator)) {

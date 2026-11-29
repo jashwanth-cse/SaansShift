@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
+import { BriefRequestSchema } from "@/server/brief-request";
+import { readRequestJson, RequestBodyError } from "@/server/request-body";
 import { getDelhiFixtureSnapshot } from "@/data/fixtures";
 import { computeHouseholdPlan } from "@/domain/planner";
 import type { DraftSelection, ForecastSnapshot, HouseholdInputs } from "@/domain/types";
@@ -11,58 +12,9 @@ export const dynamic = "force-dynamic";
 
 const briefLimiter = new MemoryRateLimiter({ maxRequests: 30, windowMs: 60_000 });
 
-const CommuteModeSchema = z.enum(["car", "bus", "walk", "metro"]);
-
-const HouseholdInputsSchema = z
-  .object({
-    cityId: z.enum(["delhi", "noida", "gurugram", "lucknow", "chennai"]),
-    preference: z.enum(["general", "extra_caution"]),
-    walkStartMin: z.number().int().min(0).max(2880),
-    walkDurationMin: z.number().int().min(15).max(240),
-    walkWindowStartMin: z.number().int().min(0).max(2880),
-    walkWindowEndMin: z.number().int().min(0).max(2880),
-    pickupStartMin: z.number().int().min(0).max(2880),
-    pickupDurationMin: z.number().int().min(5).max(180),
-    oneWayKm: z.number().finite().min(0.1).max(200),
-    busOneWayKm: z.number().finite().min(0.1).max(200).nullable(),
-    carPassengers: z.number().int().min(1).max(6),
-    availableModes: z.array(CommuteModeSchema).min(1).max(4),
-    hasVentedExhaust: z.boolean(),
-    hasAirCleaner: z.boolean(),
-    usesIncenseOrSmoke: z.boolean(),
-  })
-  .strict()
-  .refine((v) => v.walkWindowEndMin >= v.walkWindowStartMin, {
-    message: "walkWindowEndMin must be >= walkWindowStartMin",
-  });
-
-const SelectionSchema = z
-  .object({
-    applyWalkShift: z.boolean(),
-    selectedCommuteMode: CommuteModeSchema,
-    selectedIndoorActionId: z
-      .enum(["use_vented_exhaust", "reduce_indoor_combustion", "consider_hepa_cleaner"])
-      .nullable(),
-  })
-  .strict();
-
-const BriefRequestSchema = z
-  .object({
-    mode: z.enum(["fixture", "live"]),
-    fixtureVariant: z.enum(["oracle", "high_aqi", "missing_hour"]).optional().default("oracle"),
-    dayOffset: z
-      .union([z.literal(0), z.literal(1)])
-      .optional()
-      .default(0),
-    draftRevision: z.number().int().min(0).max(1_000_000).optional().default(0),
-    forecastVersion: z.string().max(160).optional(),
-    inputs: HouseholdInputsSchema,
-    selection: SelectionSchema,
-  })
-  .strict();
-
 const MAX_BRIEF_BODY_BYTES = 16_384;
 
+/** Validate and rebuild a grounded plan before requesting a constrained explanation. */
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const secFetchSite = request.headers.get("sec-fetch-site")?.toLowerCase();
   if (secFetchSite === "cross-site") {
@@ -70,7 +22,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   const contentType = request.headers.get("content-type");
-  if (contentType && !contentType.toLowerCase().includes("application/json")) {
+  if (contentType?.split(";", 1)[0]?.trim().toLowerCase() !== "application/json") {
     return NextResponse.json(
       { error: "Unsupported Content-Type; expected application/json." },
       { status: 415 },
@@ -97,22 +49,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  let rawBody = "";
-  try {
-    rawBody = await request.text();
-  } catch {
-    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
-  }
-
-  if (Buffer.byteLength(rawBody, "utf8") > MAX_BRIEF_BODY_BYTES) {
-    return NextResponse.json({ error: "Payload too large" }, { status: 413 });
-  }
-
   let parsedJson: unknown;
   try {
-    parsedJson = JSON.parse(rawBody);
-  } catch {
-    return NextResponse.json({ error: "Malformed JSON" }, { status: 400 });
+    parsedJson = await readRequestJson(request, MAX_BRIEF_BODY_BYTES);
+  } catch (error) {
+    if (!(error instanceof RequestBodyError)) throw error;
+    return NextResponse.json({ error: error.message }, { status: error.status });
   }
 
   const parsed = BriefRequestSchema.safeParse(parsedJson);

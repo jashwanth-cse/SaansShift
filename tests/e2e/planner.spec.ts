@@ -2,12 +2,15 @@ import fs from "node:fs";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { getDelhiFixtureSnapshot } from "../../src/data/fixtures";
+import { computeHouseholdPlan } from "../../src/domain/planner";
+import { buildRulesBrief } from "../../src/domain/brief";
 
 test.describe("SaansShift redesigned household planner", () => {
   test("verifies layout hierarchy, preview/apply/dismiss/undo, fixed pickup, commute, indoor, brief, fallback, unavailable, keyboard, and a11y", async ({
     page,
   }, testInfo) => {
-    const shotDir = path.join(process.cwd(), "docs", "screenshots");
+    const shotDir = testInfo.outputPath("screenshots");
     fs.mkdirSync(shotDir, { recursive: true });
 
     const response = await page.goto("/");
@@ -171,7 +174,7 @@ test.describe("SaansShift redesigned household planner", () => {
     await page.getByRole("button", { name: "Explain my plan" }).click();
     await expect(page.getByTestId("brief-output")).toBeVisible();
     await expect(page.getByTestId("generation-mode-badge")).toContainText(
-      /Gemini brief|Rules-based brief/,
+      /Gemini-ranked brief|Rules-based brief/,
     );
     await page.getByTestId("prompt-bundle-disclosure").locator("summary").click();
     await expect(page.getByTestId("prompt-bundle-json")).toBeVisible();
@@ -183,30 +186,26 @@ test.describe("SaansShift redesigned household planner", () => {
 
     // 6. Verify Rules-based brief fallback in browser
     await page.route("**/api/brief", async (route) => {
+      const request = route.request().postDataJSON();
+      const plan = computeHouseholdPlan(
+        getDelhiFixtureSnapshot(request.fixtureVariant),
+        request.inputs,
+        request.selection,
+        request.dayOffset,
+      );
       await route.fulfill({
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({
           status: "ok",
-          draftRevision: 99,
+          draftRevision: request.draftRevision,
           planChangedFromDraft: false,
           planChangeNotice: null,
-          plan: {},
+          plan,
           briefResult: {
             generationMode: "rules",
             fallbackReason: "Simulated fallback for test",
-            brief: {
-              actionOrder: ["shift_walk"],
-              reasons: [
-                {
-                  actionId: "shift_walk",
-                  evidenceIds: ["ev_walk_proxy"],
-                  reasonKind: "exposure_reduction",
-                  explanation:
-                    "Shifting your walk lowers modeled exposure while keeping school pickup fixed.",
-                },
-              ],
-            },
+            brief: buildRulesBrief(plan.factBundle),
           },
         }),
       });
@@ -225,7 +224,9 @@ test.describe("SaansShift redesigned household planner", () => {
       });
     }
 
-    const axeResults = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+    const axeResults = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+      .analyze();
     const seriousOrCritical = axeResults.violations.filter(
       (v) => v.impact === "critical" || v.impact === "serious",
     );
@@ -277,7 +278,9 @@ test.describe("SaansShift redesigned household planner", () => {
     await expect(
       page.getByRole("heading", { name: "Outdoor Exposure Proxy (µg·h/m³)" }),
     ).toBeVisible();
-    const methodologyAxe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+    const methodologyAxe = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+      .analyze();
     expect(
       methodologyAxe.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
     ).toEqual([]);

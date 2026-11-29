@@ -59,6 +59,7 @@ interface MobileBottomNavProps {
   onSelectTab: (tab: MobileTab) => void;
 }
 
+/** Select one visible workspace section on narrow screens while preserving draft state. */
 export function MobileBottomNav({ activeTab, onSelectTab }: MobileBottomNavProps) {
   return (
     <nav

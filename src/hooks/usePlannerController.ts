@@ -22,6 +22,11 @@ import type {
   ResolvedBrief,
 } from "@/domain/types";
 import type { MobileTab } from "@/components/planner/MobileBottomNav";
+import {
+  BriefResponseSchema,
+  ForecastSnapshotSchema,
+  PersistedDraftSchema,
+} from "@/hooks/planner-contracts";
 
 const STORAGE_KEY = "saansshift.draft.v1";
 const DRAFT_SCHEMA_VERSION = 1;
@@ -99,6 +104,7 @@ export function usePlannerController() {
 
   const airRequestTokenRef = useRef(0);
   const briefRequestTokenRef = useRef(0);
+  const draftRevisionRef = useRef(1);
   const hydratedRef = useRef(false);
 
   useEffect(() => {
@@ -122,16 +128,17 @@ export function usePlannerController() {
       try {
         const raw = window.localStorage.getItem(STORAGE_KEY);
         if (raw) {
-          const parsed = JSON.parse(raw) as Partial<PersistedDraft>;
-          if (parsed?.version === DRAFT_SCHEMA_VERSION && parsed.inputs && parsed.selection) {
-            setFixtureVariant(parsed.fixtureVariant ?? "oracle");
-            setCityId(parsed.cityId ?? "delhi");
-            setDayOffset(parsed.dayOffset ?? 0);
-            setInputs({ ...DEFAULT_HOUSEHOLD_INPUTS, ...parsed.inputs });
-            setSelection({ ...DEFAULT_SELECTION, ...parsed.selection });
+          const result = PersistedDraftSchema.safeParse(JSON.parse(raw));
+          if (result.success) {
+            const parsed = result.data;
+            setFixtureVariant(parsed.fixtureVariant);
+            setCityId(parsed.cityId);
+            setDayOffset(parsed.dayOffset);
+            setInputs(parsed.inputs);
+            setSelection(parsed.selection);
             if (parsed.mode === "live") {
               setMode("live");
-              void loadLiveForecast(parsed.cityId ?? "delhi", parsed.dayOffset);
+              void loadLiveForecast(parsed.cityId, parsed.dayOffset);
             }
           }
         }
@@ -180,8 +187,10 @@ export function usePlannerController() {
   );
 
   function bumpDraftRevision() {
+    draftRevisionRef.current += 1;
     setDraftRevision((prev) => prev + 1);
     briefRequestTokenRef.current += 1;
+    setIsLoadingBrief(false);
     setBriefResult(null);
     setPlanNotice(null);
     setBriefError(null);
@@ -190,6 +199,10 @@ export function usePlannerController() {
 
   async function loadLiveForecast(targetCity: CityId, explicitDayOffset?: 0 | 1) {
     const reqToken = ++airRequestTokenRef.current;
+    const sentRevision = draftRevisionRef.current;
+    briefRequestTokenRef.current += 1;
+    setIsLoadingBrief(false);
+    setBriefResult(null);
     setIsLoadingForecast(true);
     setPlanNotice(null);
 
@@ -197,12 +210,16 @@ export function usePlannerController() {
       const response = await fetch(`/api/air?city=${encodeURIComponent(targetCity)}`, {
         cache: "no-store",
       });
-      const data = (await response.json()) as ForecastSnapshot;
+      const parsed = ForecastSnapshotSchema.safeParse(await response.json());
       if (reqToken !== airRequestTokenRef.current) return;
+      briefRequestTokenRef.current += 1;
+      setIsLoadingBrief(false);
+      setBriefResult(null);
 
-      if (data && data.cityId === targetCity) {
+      if (parsed.success && parsed.data.cityId === targetCity) {
+        const data = parsed.data;
         setLiveSnapshot(data);
-        if (explicitDayOffset === undefined) {
+        if (explicitDayOffset === undefined && sentRevision === draftRevisionRef.current) {
           setDayOffset(defaultDayOffsetForLiveNow(data.referenceNowMs, inputs.walkWindowEndMin));
         }
       } else {
@@ -212,6 +229,9 @@ export function usePlannerController() {
       }
     } catch {
       if (reqToken === airRequestTokenRef.current) {
+        briefRequestTokenRef.current += 1;
+        setIsLoadingBrief(false);
+        setBriefResult(null);
         setLiveSnapshot(
           buildUnavailableClientSnapshot(targetCity, "Network error while fetching live forecast."),
         );
@@ -246,16 +266,19 @@ export function usePlannerController() {
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
-      const data = (await response.json()) as {
-        planChangedFromDraft: boolean;
-        planChangeNotice: string | null;
-        briefResult: ResolvedBrief;
-        plan: { snapshot: ForecastSnapshot; selection: DraftSelection };
-      };
+      const rawData: unknown = await response.json();
       if (reqToken !== briefRequestTokenRef.current) return;
+      const data = BriefResponseSchema.parse(rawData);
+      if (data.draftRevision !== draftRevision || data.plan.snapshot.cityId !== cityId) {
+        throw new Error("Explanation does not match the active draft");
+      }
 
-      if (sentMode === "live" && data.plan?.snapshot) {
-        setLiveSnapshot({ ...data.plan.snapshot, hourly: activeSnapshot.hourly });
+      if (sentMode === "live") {
+        const refreshed: ForecastSnapshot = {
+          ...data.plan.snapshot,
+          hourly: data.plan.hourly,
+        };
+        setLiveSnapshot(refreshed);
       }
       if (data.planChangedFromDraft) {
         setPlanNotice(data.planChangeNotice ?? "Forecast updated and adjusted eligible actions.");

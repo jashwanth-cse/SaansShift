@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { formatMinRange12h, formatUtcAsIstClock, formatUtcAsIstTimestamp } from "@/domain/time";
+import { formatMinRange12h, formatUtcAsIstTimestamp } from "@/domain/time";
+import { buildForecastRows } from "@/components/planner/forecast-view";
 import type { ComputedPlan } from "@/domain/types";
 
 interface ForecastStripProps {
@@ -15,13 +16,7 @@ interface ForecastStripProps {
   onRetryLive: () => void;
 }
 
-function formatShortHour12(hour24: number): string {
-  const h = ((hour24 % 24) + 24) % 24;
-  if (h === 0) return "12a";
-  if (h === 12) return "12p";
-  return h < 12 ? `${h}a` : `${h - 12}p`;
-}
-
+/** Render forecast provenance, an hourly chart, and an equivalent accessible data table. */
 export function ForecastStrip({
   plan,
   dayOffset,
@@ -35,16 +30,9 @@ export function ForecastStrip({
   const [showTable, setShowTable] = useState(false);
   const tableVisible = forceShowTable || showTable;
 
-  const { snapshot, hourly, exposure } = plan;
-
-  const displayPoints = hourly.slice(0, 24).filter((_, idx) => idx >= 6 && idx <= 20);
-  const pointsToRender = displayPoints.length > 0 ? displayPoints : hourly.slice(0, 15);
+  const { snapshot, exposure } = plan;
+  const pointsToRender = buildForecastRows(plan, dayOffset);
   const maxPm = Math.max(100, ...pointsToRender.map((p) => (p.pm25 !== null ? p.pm25 : 0)));
-
-  const baselineHour = Math.floor(exposure.baselineStartMin / 60) % 24;
-  const candidateHour = exposure.candidate
-    ? Math.floor(exposure.candidate.startMin / 60) % 24
-    : null;
 
   const candidateStateLabel = exposure.applied
     ? "Applied"
@@ -55,6 +43,7 @@ export function ForecastStrip({
   return (
     <div
       id="forecast"
+      tabIndex={-1}
       className={`hero-right ${extraClassName}`.trim()}
       aria-labelledby="forecast-heading"
       data-testid="forecast-panel"
@@ -136,9 +125,7 @@ export function ForecastStrip({
             }}
           >
             {pointsToRender.map((pt) => {
-              const istHour24 = Number(formatUtcAsIstClock(pt.timeMs).slice(0, 2));
-              const isBaseline = istHour24 === baselineHour;
-              const isCandidate = candidateHour !== null && istHour24 === candidateHour;
+              const { isBaseline, isCandidate } = pt;
               const isMissing = pt.pm25 === null;
               const barPct =
                 pt.pm25 !== null ? Math.max(10, Math.round((pt.pm25 / maxPm) * 100)) : 24;
@@ -167,7 +154,7 @@ export function ForecastStrip({
                 <div
                   key={pt.timeMs}
                   className="chart-col"
-                  title={`${formatShortHour12(istHour24)} IST — PM2.5: ${pt.pm25 ?? "Unknown"} µg/m³, Modelled US AQI: ${pt.usAqi ?? "Unknown"}`}
+                  title={`${formatUtcAsIstTimestamp(pt.timeMs)} — PM2.5: ${pt.pm25 ?? "Unknown"} µg/m³, Modelled US AQI: ${pt.usAqi ?? "Unknown"}`}
                 >
                   <span
                     className="tabular-nums"
@@ -200,9 +187,7 @@ export function ForecastStrip({
             }}
           >
             {pointsToRender.map((pt, idx) => {
-              const istHour24 = Number(formatUtcAsIstClock(pt.timeMs).slice(0, 2));
-              const isBaseline = istHour24 === baselineHour;
-              const isCandidate = candidateHour !== null && istHour24 === candidateHour;
+              const { isBaseline, isCandidate } = pt;
               const showTick = isBaseline || isCandidate || idx % 2 === 0;
               return (
                 <span
@@ -220,7 +205,7 @@ export function ForecastStrip({
                     visibility: showTick ? "visible" : "hidden",
                   }}
                 >
-                  {formatShortHour12(istHour24)}
+                  {pt.label}
                 </span>
               );
             })}
@@ -252,7 +237,7 @@ export function ForecastStrip({
       </div>
 
       {tableVisible && pointsToRender.length > 0 && (
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Hourly forecast table">
           <table className="data-table">
             <caption className="sr-only">
               Hourly modeled PM2.5 and modeled US AQI in Asia/Kolkata
@@ -269,20 +254,18 @@ export function ForecastStrip({
             </thead>
             <tbody>
               {pointsToRender.map((pt) => {
-                const hh = Number(formatUtcAsIstClock(pt.timeMs).slice(0, 2));
-                const role =
-                  hh === baselineHour
-                    ? exposure.applied
-                      ? "Baseline walk"
-                      : "Current walk"
-                    : candidateHour !== null && hh === candidateHour
-                      ? exposure.cautionPrimaryIndoor
-                        ? "Lowest PM₂.₅ (caution active)"
-                        : `${candidateStateLabel} walk`
-                      : "—";
+                const role = pt.isBaseline
+                  ? exposure.applied
+                    ? "Baseline walk"
+                    : "Current walk"
+                  : pt.isCandidate
+                    ? exposure.cautionPrimaryIndoor
+                      ? "Lowest PM₂.₅ (caution active)"
+                      : `${candidateStateLabel} walk`
+                    : "—";
                 return (
                   <tr key={pt.timeMs}>
-                    <td className="tabular-nums">{formatShortHour12(hh)} IST</td>
+                    <td className="tabular-nums">{formatUtcAsIstTimestamp(pt.timeMs)}</td>
                     <td className="tabular-nums">{pt.pm25 !== null ? pt.pm25 : "Unknown"}</td>
                     <td className="tabular-nums">{pt.usAqi !== null ? pt.usAqi : "Unknown"}</td>
                     <td>{role}</td>

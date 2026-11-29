@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { DEFAULT_HOUSEHOLD_INPUTS, getDelhiFixtureSnapshot } from "@/data/fixtures";
 import { computeHouseholdPlan } from "@/domain/planner";
@@ -17,6 +17,17 @@ vi.mock("@google/genai", () => {
       };
     },
   };
+});
+
+beforeEach(() => {
+  vi.stubEnv("GEMINI_API_KEY", "");
+  vi.stubEnv("TRUSTED_PROXY_MODE", "");
+  vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-28T06:00:00Z"));
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 describe("Gemini SDK adapter caching, deduplication, and /api/brief live guardrails", () => {
@@ -41,17 +52,19 @@ describe("Gemini SDK adapter caching, deduplication, and /api/brief live guardra
           evidenceIds: ["ev_walk_proxy"],
           reasonKind: "exposure_reduction",
           explanation:
-            "Moving your walk reduces modeled ambient exposure while keeping pickup locked.",
+            "You applied the lower-particulate walk window while keeping school pickup fixed.",
         },
         {
           actionId: "switch_commute_bus",
           evidenceIds: ["ev_commute_co2"],
           reasonKind: "commute_emissions",
-          explanation: "Choosing an intracity bus reduces direct per-traveler commute emissions.",
+          explanation:
+            "Your selected intracity bus trip is compared with the car baseline using direct operating emissions per traveler.",
         },
       ],
     });
 
+    vi.useFakeTimers();
     generateContentMock.mockImplementation(
       () =>
         new Promise((resolve) => {
@@ -60,11 +73,13 @@ describe("Gemini SDK adapter caching, deduplication, and /api/brief live guardra
     );
 
     // Given two concurrent requests for the same FactBundle
-    const [first, second] = await Promise.all([
+    const pending = Promise.all([
       generateGroundedBrief(plan.factBundle, { apiKey: "mock-key-1" }),
       generateGroundedBrief(plan.factBundle, { apiKey: "mock-key-1" }),
     ]);
 
+    await vi.advanceTimersByTimeAsync(15);
+    const [first, second] = await pending;
     expect(first.generationMode).toBe("gemini");
     expect(second.generationMode).toBe("gemini");
     expect(generateContentMock).toHaveBeenCalledTimes(1);

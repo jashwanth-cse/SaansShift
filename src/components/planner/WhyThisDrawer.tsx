@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { SOURCES } from "@/data/sources";
 import type { ComputedPlan, EvidenceId } from "@/domain/types";
 
@@ -17,27 +17,42 @@ interface WhyThisDrawerProps {
  * and backdrop clicks for full keyboard/pointer usability.
  */
 export function WhyThisDrawer({ open, onClose, plan }: WhyThisDrawerProps) {
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
-  if (!open) return null;
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!open || !dialog) return;
+    const trigger = document.activeElement;
+    dialog.showModal();
+    return () => {
+      dialog.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
+    };
+  }, [open]);
 
   const factEntries = Object.entries(plan.factBundle.factsById) as Array<[EvidenceId, string]>;
 
   return (
-    <div
+    <dialog
+      ref={dialogRef}
       className="drawer-backdrop"
-      role="dialog"
-      aria-modal="true"
       aria-labelledby="why-this-title"
+      onCancel={onClose}
+      onKeyDown={(event) => {
+        if (event.key !== "Tab") return;
+        const controls = event.currentTarget.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], [tabindex="0"]',
+        );
+        const first = controls[0];
+        const last = controls[controls.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last?.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first?.focus();
+        }
+      }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -121,6 +136,6 @@ export function WhyThisDrawer({ open, onClose, plan }: WhyThisDrawerProps) {
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

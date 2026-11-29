@@ -30,7 +30,7 @@ export function SaansShiftWorkspace() {
 
   return (
     <main className="broadsheet-shell">
-      <a href="#dispatch" className="skip-link">
+      <a href={`#${c.mobileTab === "forecast" ? "forecast" : c.mobileTab}`} className="skip-link">
         Skip to main content
       </a>
 
@@ -113,6 +113,7 @@ export function SaansShiftWorkspace() {
 
       <section
         id="dispatch"
+        tabIndex={-1}
         className={`hero-dispatch ${
           c.mobileTab !== "dispatch" && c.mobileTab !== "forecast" ? "mobile-tab-hidden" : ""
         }`}

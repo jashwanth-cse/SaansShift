@@ -113,7 +113,7 @@ function LeadHeadlineBody({
     );
   }
 
-  if (snapshot.mode === "stale") {
+  if (snapshot.mode === "stale" && !exposure.cautionPrimaryIndoor) {
     return (
       <>
         <div className="hero-kicker-row">
@@ -208,7 +208,7 @@ function LeadHeadlineBody({
     );
   }
 
-  if (exposure.status === "comparable" && exposure.cautionPrimaryIndoor) {
+  if (exposure.cautionPrimaryIndoor) {
     return (
       <>
         <div className="hero-kicker-row">

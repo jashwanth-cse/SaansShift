@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { GET as getHealth } from "@/app/api/health/route";
 import { GET as getAir } from "@/app/api/air/route";
@@ -16,6 +16,17 @@ import {
   validateGeneratedBrief,
 } from "@/server/gemini";
 import { MemoryRateLimiter } from "@/server/rate-limit";
+
+beforeEach(() => {
+  vi.stubEnv("GEMINI_API_KEY", "");
+  vi.stubEnv("TRUSTED_PROXY_MODE", "");
+  vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-28T06:00:00Z"));
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 describe("Forecast server adapter", () => {
   beforeEach(() => {
@@ -118,21 +129,21 @@ describe("Gemini grounding validation and fallback", () => {
               evidenceIds: ["ev_walk_proxy", "ev_pickup_fixed"],
               reasonKind: "exposure_reduction",
               explanation:
-                "Moving the walk to the lower-PM2.5 afternoon slot avoids peak morning haze while keeping school pickup fixed.",
+                "You applied the lower-particulate walk window while keeping school pickup fixed.",
             },
             {
               actionId: "use_vented_exhaust",
               evidenceIds: ["ev_indoor_exhaust"],
               reasonKind: "vented_exhaust",
               explanation:
-                "Running your outdoor-vented kitchen exhaust helps vent cooking smoke directly outside.",
+                "Because outdoor-vented kitchen exhaust is available, running it during cooking removes particles at the source.",
             },
             {
               actionId: "switch_commute_bus",
               evidenceIds: ["ev_commute_co2"],
               reasonKind: "commute_emissions",
               explanation:
-                "Taking an intracity bus lowers direct round-trip CO2 per traveler compared with driving solo.",
+                "Your selected intracity bus trip is compared with the car baseline using direct operating emissions per traveler.",
             },
           ],
         }),
@@ -217,7 +228,8 @@ describe("Gemini grounding validation and fallback", () => {
     expect(missingKey.generationMode).toBe("rules");
     expect(missingKey.brief.actionOrder.length).toBeGreaterThan(0);
 
-    const timeoutRes = await generateGroundedBrief(oraclePlan.factBundle, {
+    vi.useFakeTimers();
+    const pendingTimeout = generateGroundedBrief(oraclePlan.factBundle, {
       apiKey: "fake-key",
       timeoutMs: 25,
       caller: async () =>
@@ -225,6 +237,8 @@ describe("Gemini grounding validation and fallback", () => {
           setTimeout(() => resolve("{}"), 200);
         }),
     });
+    await vi.advanceTimersByTimeAsync(25);
+    const timeoutRes = await pendingTimeout;
     expect(timeoutRes.generationMode).toBe("rules");
     expect(timeoutRes.fallbackReason).toContain("timed out");
   });

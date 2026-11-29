@@ -1,4 +1,6 @@
-import https from "node:https";
+/** Normalize regional model data and maintain bounded fresh/stale city snapshots. */
+import { ipv4HttpsGet } from "@/server/forecast-transport";
+export { MAX_UPSTREAM_BYTES } from "@/server/forecast-transport";
 import { z } from "zod";
 import { CITIES } from "@/data/cities";
 import type { CityId, ForecastSnapshot, HourlyPoint } from "@/domain/types";
@@ -7,9 +9,18 @@ export const OPEN_METEO_AIR_URL = "https://air-quality-api.open-meteo.com/v1/air
 export const FORECAST_TIMEOUT_MS = 4_000;
 export const FRESH_TTL_MS = 15 * 60_000; // 15 minutes
 export const STALE_MAX_AGE_MS = 3 * 3600_000; // 3 hours
-export const MAX_UPSTREAM_BYTES = 512 * 1024; // 512 KB cap for upstream JSON
+const HOUR_MS = 3_600_000;
+const MAX_DATE_MS = 8_640_000_000_000_000;
 
 const OpenMeteoPayloadSchema = z.object({
+  // Older stored payloads may omit metadata; explicitly supplied units must match.
+  hourly_units: z
+    .object({
+      time: z.literal("unixtime"),
+      pm2_5: z.enum(["μg/m³", "µg/m³"]),
+      us_aqi: z.literal("USAQI"),
+    })
+    .optional(),
   hourly: z.object({
     time: z.array(z.number().finite()).min(1).max(240),
     pm2_5: z.array(z.number().finite().nullable()).min(1).max(240),
@@ -34,11 +45,13 @@ export interface ForecastOptions {
   bypassFreshCache?: boolean;
 }
 
+/** Clear cached snapshots and pending deduplication state for isolated tests. */
 export function resetForecastCacheForTests(): void {
   forecastCache.clear();
   inFlightRequests.clear();
 }
 
+/** Seed an explicit snapshot for deterministic cache-boundary tests. */
 export function seedForecastCacheForTests(
   cityId: CityId,
   snapshot: ForecastSnapshot,
@@ -47,6 +60,7 @@ export function seedForecastCacheForTests(
   forecastCache.set(cityId, { snapshot, fetchedAtMs });
 }
 
+/** Build an allowlisted city request with explicit CAMS Global and Unix time parameters. */
 export function buildOpenMeteoUrl(cityId: CityId): string {
   const city = CITIES[cityId];
   const params = new URLSearchParams({
@@ -60,6 +74,7 @@ export function buildOpenMeteoUrl(cityId: CityId): string {
   return `${OPEN_METEO_AIR_URL}?${params.toString()}`;
 }
 
+/** Validate provider units and hourly intervals, preserving unknown and zero readings. */
 export function normalizeOpenMeteoPayload(
   cityId: CityId,
   rawJson: unknown,
@@ -82,7 +97,7 @@ export function normalizeOpenMeteoPayload(
     const rawAqi = us_aqi[i];
 
     const timeMs = timeSec * 1000;
-    if (!Number.isFinite(timeMs) || timeMs <= 0) {
+    if (!Number.isSafeInteger(timeMs) || timeMs <= 0 || timeMs > MAX_DATE_MS - HOUR_MS) {
       throw new Error("Invalid Open-Meteo timestamp");
     }
 
@@ -95,10 +110,15 @@ export function normalizeOpenMeteoPayload(
   }
 
   hourly.sort((a, b) => a.timeMs - b.timeMs);
+  for (let index = 1; index < hourly.length; index++) {
+    if (hourly[index]!.timeMs - hourly[index - 1]!.timeMs < HOUR_MS) {
+      throw new Error("Overlapping Open-Meteo hourly timestamps");
+    }
+  }
 
   const city = CITIES[cityId];
   const validFromMs = hourly[0]!.timeMs;
-  const validToMs = hourly[hourly.length - 1]!.timeMs + 3600_000;
+  const validToMs = hourly[hourly.length - 1]!.timeMs + HOUR_MS;
 
   return {
     mode: "fresh",
@@ -157,76 +177,7 @@ function getStaleFallbackIfValid(
   return null;
 }
 
-function ipv4HttpsGet(input: string | URL, init?: RequestInit): Promise<Response> {
-  return new Promise((resolve, reject) => {
-    const urlStr = typeof input === "string" ? input : input.toString();
-    const signal = init?.signal;
-    if (signal?.aborted) {
-      const err = new Error("The operation was aborted");
-      err.name = "AbortError";
-      reject(err);
-      return;
-    }
-
-    const req = https.get(
-      urlStr,
-      {
-        family: 4,
-        headers: { Accept: "application/json" },
-      },
-      (res) => {
-        const declaredLength = Number(res.headers["content-length"] ?? "0");
-        if (Number.isFinite(declaredLength) && declaredLength > MAX_UPSTREAM_BYTES) {
-          req.destroy(new Error("Upstream forecast payload exceeded byte limit"));
-          return;
-        }
-        const chunks: Buffer[] = [];
-        let totalBytes = 0;
-        let overflowed = false;
-        res.on("data", (chunk: Buffer) => {
-          totalBytes += chunk.length;
-          if (totalBytes > MAX_UPSTREAM_BYTES) {
-            overflowed = true;
-            req.destroy(new Error("Upstream forecast payload exceeded byte limit"));
-            return;
-          }
-          chunks.push(chunk);
-        });
-        res.on("end", () => {
-          if (overflowed) return;
-          const body = Buffer.concat(chunks).toString("utf8");
-          resolve(
-            new Response(body, {
-              status: res.statusCode ?? 500,
-              headers: { "Content-Type": "application/json" },
-            }),
-          );
-        });
-      },
-    );
-
-    const onAbort = () => {
-      req.destroy();
-      const err = new Error("The operation was aborted");
-      err.name = "AbortError";
-      reject(err);
-    };
-
-    if (signal) {
-      signal.addEventListener("abort", onAbort, { once: true });
-    }
-
-    req.on("error", (err) => {
-      if (signal) signal.removeEventListener("abort", onAbort);
-      reject(err);
-    });
-
-    req.on("close", () => {
-      if (signal) signal.removeEventListener("abort", onAbort);
-    });
-  });
-}
-
+/** Get fresh data, usable stale data, or an explicit unavailable snapshot with bounded latency. */
 export async function fetchCityForecast(
   cityId: CityId,
   options: ForecastOptions = {},
@@ -237,7 +188,13 @@ export async function fetchCityForecast(
 
   if (!options.bypassFreshCache) {
     const cached = forecastCache.get(cityId);
-    if (cached && nowMs - cached.fetchedAtMs < FRESH_TTL_MS) {
+    if (
+      cached &&
+      nowMs >= cached.fetchedAtMs &&
+      nowMs - cached.fetchedAtMs < FRESH_TTL_MS &&
+      cached.snapshot.validToMs !== null &&
+      cached.snapshot.validToMs > nowMs
+    ) {
       return {
         ...cached.snapshot,
         mode: "fresh",

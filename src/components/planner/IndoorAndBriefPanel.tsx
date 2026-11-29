@@ -34,6 +34,7 @@ export interface IndoorAndBriefPanelProps {
   onCopyCommunityNote: () => void;
 }
 
+/** Present applicable indoor actions, the grounded brief, and a bulletin to review before sharing. */
 export function IndoorAndBriefPanel({
   plan,
   inputs,
@@ -53,6 +54,7 @@ export function IndoorAndBriefPanel({
   return (
     <section
       id="athome"
+      tabIndex={-1}
       className={`bottom-split ${extraClassName}`}
       aria-label="At home actions and grounded plan summary"
     >
@@ -76,6 +78,7 @@ export function IndoorAndBriefPanel({
         </div>
 
         <h2
+          aria-live="polite"
           className="editorial-h2"
           style={{ marginBottom: 8 }}
           data-testid="primary-indoor-action"
@@ -181,7 +184,7 @@ export function IndoorAndBriefPanel({
               data-testid="generation-mode-badge"
             >
               {briefResult.generationMode === "gemini"
-                ? `Gemini brief (${briefResult.modelId ?? "Flash"})`
+                ? `Gemini-ranked brief (${briefResult.modelId ?? "Flash"}) · reviewed explanations`
                 : "Rules-based brief"}
             </span>
           )}
@@ -220,7 +223,7 @@ export function IndoorAndBriefPanel({
         )}
 
         {briefResult ? (
-          <div data-testid="brief-output">
+          <div data-testid="brief-output" role="status" aria-live="polite">
             {briefResult.fallbackReason && (
               <p className="muted-text" style={{ margin: "6px 0 0", fontSize: "0.8rem" }}>
                 {briefResult.fallbackReason}
@@ -303,7 +306,8 @@ export function IndoorAndBriefPanel({
               }}
             >
               <span className="muted-text" style={{ fontSize: "0.8rem" }}>
-                Private-input-free bulletin for family or residents&apos; groups.
+                Includes routine times and modeled estimates. Review before sharing with family or
+                residents&apos; groups.
               </span>
               <button type="button" className="btn btn-small" onClick={onCopyCommunityNote}>
                 Copy community note

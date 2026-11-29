@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { GET as getAir } from "@/app/api/air/route";
 import { POST as postBrief } from "@/app/api/brief/route";
@@ -19,6 +19,17 @@ const VALID_BODY = {
     selectedIndoorActionId: null,
   },
 };
+
+beforeEach(() => {
+  vi.stubEnv("GEMINI_API_KEY", "");
+  vi.stubEnv("TRUSTED_PROXY_MODE", "");
+  vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-28T06:00:00Z"));
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 describe("End-to-end API & transport security", () => {
   it("blocks SSRF and path traversal attempts via city query allowlist on GET /api/air", async () => {
@@ -96,7 +107,8 @@ describe("End-to-end API & transport security", () => {
     expect((await postBrief(req)).status).toBe(413);
   });
 
-  it("prevents X-Forwarded-For leftmost IP spoofing and sanitizes rate-limit keys", () => {
+  it("uses the verified final XFF address only under the explicitly trusted ingress contract", () => {
+    vi.stubEnv("TRUSTED_PROXY_MODE", "xff-rightmost");
     const spoofedHeaders = new Headers({
       "x-forwarded-for": "1.2.3.4-spoofed, 203.0.113.99",
     });

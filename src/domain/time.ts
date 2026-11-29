@@ -1,116 +1,88 @@
-const IST_OFFSET_MS = 5.5 * 3600_000; // Asia/Kolkata is fixed UTC+05:30 (no DST)
+/** UTC arithmetic and locale-independent display of the fixed Asia/Kolkata offset. */
+import { DAY_MS, HOUR_MS, MINUTE_MS, MINUTES_PER_DAY } from "@/domain/constants";
 
-/**
- * Returns the UTC epoch ms corresponding to 00:00:00.000 IST on the IST calendar date of `utcMs`.
- */
-export function getIstDayStartMs(utcMs: number): number {
-  const istShifted = utcMs + IST_OFFSET_MS;
-  const istMidnightShifted = Math.floor(istShifted / 86_400_000) * 86_400_000;
-  return istMidnightShifted - IST_OFFSET_MS;
+const IST_OFFSET_MS = 5.5 * HOUR_MS;
+const MINUTES_PER_HOUR = 60;
+
+function clockMinutes(minutes: number): number {
+  return ((Math.round(minutes) % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
 }
 
-/**
- * Converts a dayOffset (0 = scenario today, 1 = tomorrow) and minutes from 00:00 IST into UTC epoch ms.
- */
+function daySuffix(day: number): string {
+  return day === 1 ? " (Tomorrow)" : ` (+${day}d)`;
+}
+
+function rangeDaySuffix(startMin: number, endMin: number, dayOffset: 0 | 1): string {
+  const startDay = dayOffset + Math.floor(startMin / MINUTES_PER_DAY);
+  const endDay = dayOffset + Math.floor(endMin / MINUTES_PER_DAY);
+  if (startDay === 0 && endDay === 0) return "";
+  return startDay === endDay ? daySuffix(startDay) : " (crosses midnight)";
+}
+
+function clock12hParts(minutes: number): { clock: string; period: "AM" | "PM" } {
+  const normalized = clockMinutes(minutes);
+  const hour = Math.floor(normalized / MINUTES_PER_HOUR);
+  const minute = String(normalized % MINUTES_PER_HOUR).padStart(2, "0");
+  return { clock: `${hour % 12 || 12}:${minute}`, period: hour >= 12 ? "PM" : "AM" };
+}
+
+/** Return UTC epoch milliseconds at IST midnight on the supplied instant's calendar date. */
+export function getIstDayStartMs(utcMs: number): number {
+  return Math.floor((utcMs + IST_OFFSET_MS) / DAY_MS) * DAY_MS - IST_OFFSET_MS;
+}
+
+/** Convert minutes on the scenario's IST day (or tomorrow) to UTC epoch milliseconds. */
 export function istMinutesToUtcMs(
   referenceNowMs: number,
   dayOffset: 0 | 1,
   minutesFromMidnight: number,
 ): number {
-  const dayStart = getIstDayStartMs(referenceNowMs);
-  return dayStart + (dayOffset * 1440 + minutesFromMidnight) * 60_000;
+  return (
+    getIstDayStartMs(referenceNowMs) +
+    (dayOffset * MINUTES_PER_DAY + minutesFromMidnight) * MINUTE_MS
+  );
 }
 
-/**
- * Formats minutes from 00:00 IST as HH:MM IST (marking +1d when >= 1440).
- */
+/** Format minutes as a 24-hour clock, wrapping at midnight without a day label. */
 export function formatMinutesAsClock(minuteOfDay: number): string {
-  const normalized = ((Math.round(minuteOfDay) % 1440) + 1440) % 1440;
-  const hh = String(Math.floor(normalized / 60)).padStart(2, "0");
-  const mm = String(normalized % 60).padStart(2, "0");
-  return `${hh}:${mm}`;
+  const normalized = clockMinutes(minuteOfDay);
+  const hour = String(Math.floor(normalized / MINUTES_PER_HOUR)).padStart(2, "0");
+  return `${hour}:${String(normalized % MINUTES_PER_HOUR).padStart(2, "0")}`;
 }
 
+/** Format minutes as a 12-hour clock, wrapping at midnight. */
 export function formatMinAs12h(minuteOfDay: number): string {
-  const normalized = ((Math.round(minuteOfDay) % 1440) + 1440) % 1440;
-  const h24 = Math.floor(normalized / 60);
-  const mm = String(normalized % 60).padStart(2, "0");
-  const suffix = h24 >= 12 ? "PM" : "AM";
-  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-  return `${h12}:${mm} ${suffix}`;
+  const { clock, period } = clock12hParts(minuteOfDay);
+  return `${clock} ${period}`;
 }
 
+/** Format an IST range with shared AM/PM suffixes and explicit day changes. */
 export function formatMinRange12h(
   startMin: number,
   durationMin: number,
   dayOffset: 0 | 1 = 0,
 ): string {
   const endMin = startMin + durationMin;
-  const startNorm = ((Math.round(startMin) % 1440) + 1440) % 1440;
-  const endNorm = ((Math.round(endMin) % 1440) + 1440) % 1440;
-
-  const startPeriod = Math.floor(startNorm / 60) >= 12 ? "PM" : "AM";
-  const endPeriod = Math.floor(endNorm / 60) >= 12 ? "PM" : "AM";
-
-  const fmtNoPeriod = (norm: number) => {
-    const h24 = Math.floor(norm / 60);
-    const mm = String(norm % 60).padStart(2, "0");
-    const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-    return `${h12}:${mm}`;
-  };
-
-  const startDay = dayOffset + Math.floor(startMin / 1440);
-  const endDay = dayOffset + Math.floor(endMin / 1440);
-  const dayTag =
-    startDay === 0 && endDay === 0
-      ? ""
-      : startDay === endDay
-        ? startDay === 1
-          ? " (Tomorrow)"
-          : ` (+${startDay}d)`
-        : " (crosses midnight)";
-
-  if (startPeriod === endPeriod) {
-    return `${fmtNoPeriod(startNorm)}–${fmtNoPeriod(endNorm)} ${endPeriod}${dayTag}`;
-  }
-  return `${fmtNoPeriod(startNorm)} ${startPeriod}–${fmtNoPeriod(endNorm)} ${endPeriod}${dayTag}`;
+  const start = clock12hParts(startMin);
+  const end = clock12hParts(endMin);
+  const startPeriod = start.period === end.period ? "" : ` ${start.period}`;
+  return `${start.clock}${startPeriod}–${end.clock} ${end.period}${rangeDaySuffix(startMin, endMin, dayOffset)}`;
 }
 
+/** Format an IST clock with a tomorrow or later-day label when applicable. */
 export function formatMinAsIst(minutesFromMidnight: number, dayOffset: 0 | 1 = 0): string {
-  const totalMins = Math.round(minutesFromMidnight);
-  const extraDays = Math.floor(totalMins / 1440);
-  const modMins = ((totalMins % 1440) + 1440) % 1440;
-  const hh = String(Math.floor(modMins / 60)).padStart(2, "0");
-  const mm = String(modMins % 60).padStart(2, "0");
-  const totalDay = dayOffset + extraDays;
-  const suffix = totalDay > 0 ? (totalDay === 1 ? " (Tomorrow)" : ` (+${totalDay}d)`) : "";
-  return `${hh}:${mm} IST${suffix}`;
+  const totalDay = dayOffset + Math.floor(Math.round(minutesFromMidnight) / MINUTES_PER_DAY);
+  return `${formatMinutesAsClock(minutesFromMidnight)} IST${totalDay > 0 ? daySuffix(totalDay) : ""}`;
 }
 
+/** Format an IST range using 24-hour clocks and explicit day changes. */
 export function formatMinRangeAsIst(
   startMin: number,
   durationMin: number,
   dayOffset: 0 | 1 = 0,
 ): string {
   const endMin = startMin + durationMin;
-  const startDay = dayOffset + Math.floor(startMin / 1440);
-  const endDay = dayOffset + Math.floor(endMin / 1440);
-
-  const fmtClock = (m: number) => {
-    const mod = ((Math.round(m) % 1440) + 1440) % 1440;
-    return `${String(Math.floor(mod / 60)).padStart(2, "0")}:${String(mod % 60).padStart(2, "0")}`;
-  };
-
-  const dayTag =
-    startDay === 0 && endDay === 0
-      ? ""
-      : startDay === endDay
-        ? startDay === 1
-          ? " (Tomorrow)"
-          : ` (+${startDay}d)`
-        : ` (crosses midnight)`;
-
-  return `${fmtClock(startMin)}–${fmtClock(endMin)} IST${dayTag}`;
+  return `${formatMinutesAsClock(startMin)}–${formatMinutesAsClock(endMin)} IST${rangeDaySuffix(startMin, endMin, dayOffset)}`;
 }
 
 const IST_TIMESTAMP_FMT = new Intl.DateTimeFormat("en-IN", {
@@ -121,7 +93,6 @@ const IST_TIMESTAMP_FMT = new Intl.DateTimeFormat("en-IN", {
   minute: "2-digit",
   hour12: false,
 });
-
 const IST_CLOCK_FMT = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata",
   hour: "2-digit",
@@ -129,17 +100,19 @@ const IST_CLOCK_FMT = new Intl.DateTimeFormat("en-IN", {
   hour12: false,
 });
 
+/** Format a valid UTC timestamp in IST; missing or invalid values remain unavailable. */
 export function formatUtcAsIstTimestamp(utcMs: number | null): string {
-  if (utcMs === null || !Number.isFinite(utcMs)) {
-    return "Unavailable";
-  }
+  if (utcMs === null || !Number.isFinite(new Date(utcMs).getTime())) return "Unavailable";
   return `${IST_TIMESTAMP_FMT.format(new Date(utcMs))} IST`;
 }
 
+/** Format a valid UTC instant as an IST clock; invalid values remain unavailable. */
 export function formatUtcAsIstClock(utcMs: number): string {
+  if (!Number.isFinite(new Date(utcMs).getTime())) return "Unavailable";
   return IST_CLOCK_FMT.format(new Date(utcMs));
 }
 
+/** Test half-open intervals: touching endpoints are not overlaps. */
 export function intervalsOverlap(
   aStart: number,
   aEnd: number,

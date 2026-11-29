@@ -174,7 +174,7 @@ textarea {
 }
 
 .select-bare {
-  min-height: 32px;
+  min-height: 44px;
   padding: 2px 6px;
   border: 0;
   border-bottom: 1px solid var(--hairline-strong);
@@ -201,7 +201,7 @@ textarea {
   border: 1px solid transparent;
   background: transparent;
   padding: 3px 10px;
-  min-height: 28px;
+  min-height: 44px;
   font-size: 0.78rem;
   font-weight: 600;
   color: var(--ink-secondary);
@@ -272,7 +272,7 @@ textarea {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 8px 18px;
   border-radius: 0;
   border: 1px solid var(--ink-primary);
@@ -320,7 +320,7 @@ textarea {
 }
 
 .btn-small {
-  min-height: 32px;
+  min-height: 44px;
   padding: 5px 12px;
   font-size: 11px;
 }
@@ -335,7 +335,7 @@ textarea {
   border: 0;
   background: transparent;
   padding: 2px 0;
-  min-height: 28px;
+  min-height: 44px;
   font-size: 0.84rem;
   font-weight: 600;
   color: var(--teal);
@@ -691,6 +691,8 @@ details.disclosure > summary {
   color: var(--teal);
   padding: 4px 0;
   list-style-position: inside;
+  min-height: 44px;
+  align-content: center;
 }
 
 .disclosure-body {
@@ -722,7 +724,7 @@ details.disclosure > summary {
 
 .field input,
 .field select {
-  min-height: 34px;
+  min-height: 44px;
   padding: 4px 4px;
   border: 0;
   border-bottom: 1px solid var(--ink-secondary);
@@ -739,7 +741,7 @@ details.disclosure > summary {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  min-height: 32px;
+  min-height: 44px;
   font-size: 0.9rem;
   font-weight: 500;
   cursor: pointer;
@@ -822,6 +824,9 @@ details.disclosure > summary {
 }
 
 .desktop-nav-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -899,10 +904,25 @@ details.disclosure > summary {
 .drawer-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(20, 25, 24, 0.22);
-  display: flex;
+  background: transparent;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
   justify-content: flex-end;
   z-index: 50;
+}
+
+.drawer-backdrop[open] {
+  display: flex;
+}
+
+.drawer-backdrop::backdrop {
+  background: rgba(20, 25, 24, 0.22);
 }
 
 .drawer-panel {
@@ -970,6 +990,8 @@ details.disclosure summary:focus-visible {
   .btn-small,
   .segmented-btn,
   .select-bare,
+  .field input,
+  .field select,
   .checkbox-row,
   details.disclosure summary {
     min-height: 44px;

@@ -1,20 +1,31 @@
+/** Per-instance quotas with explicit, opt-in reverse-proxy identity trust. */
+import { isIP } from "node:net";
+
 interface RateBucket {
   count: number;
   resetAtMs: number;
 }
 
+/** Bounded per-instance fixed-window quota; active identities are never evicted. */
 export class MemoryRateLimiter {
   private readonly buckets = new Map<string, RateBucket>();
   private readonly maxRequests: number;
   private readonly windowMs: number;
   private readonly maxKeys: number;
 
+  /** Construct a limiter with positive integer quotas and capacity. */
   constructor(options: { maxRequests: number; windowMs: number; maxKeys?: number }) {
+    for (const value of [options.maxRequests, options.windowMs, options.maxKeys ?? 512]) {
+      if (!Number.isSafeInteger(value) || value <= 0) {
+        throw new RangeError("Rate limiter options must be positive safe integers");
+      }
+    }
     this.maxRequests = options.maxRequests;
     this.windowMs = options.windowMs;
     this.maxKeys = options.maxKeys ?? 512;
   }
 
+  /** Consume one request, or return a bounded retry delay without resetting its quota. */
   check(
     key: string,
     nowMs: number = Date.now(),
@@ -32,10 +43,11 @@ export class MemoryRateLimiter {
           }
         }
         if (this.buckets.size >= this.maxKeys) {
-          const oldestKey = this.buckets.keys().next().value;
-          if (oldestKey !== undefined) {
-            this.buckets.delete(oldestKey);
-          }
+          return {
+            allowed: false,
+            remaining: 0,
+            retryAfterSeconds: Math.max(1, Math.ceil(this.windowMs / 1000)),
+          };
         }
       }
       this.buckets.set(key, { count: 1, resetAtMs: nowMs + this.windowMs });
@@ -63,36 +75,20 @@ export class MemoryRateLimiter {
     };
   }
 
+  /** Clear quota state for isolated checks or an explicit administrative reset. */
   clear(): void {
     this.buckets.clear();
   }
 }
 
-function sanitizeClientKey(raw: string): string {
-  const cleaned = raw.replace(/[^a-zA-Z0-9.:_-]/g, "").slice(0, 64);
-  return cleaned || "local";
-}
-
 /**
- * Extracts client IP conservatively behind reverse proxies (e.g. Cloud Run / GFE).
- * Edge proxies append the connecting client IP to the rightmost side of X-Forwarded-For,
- * preventing trivial client-side spoofing via prepended header values.
+ * Default to one shared bucket: client-supplied forwarding headers are not identities.
+ * Opt in only behind an ingress that appends the verified peer IP as the final XFF
+ * entry and prevents direct access to this server. X-Real-IP is never trusted.
  */
 export function getClientRateLimitKey(headers: Headers): string {
+  if (process.env.TRUSTED_PROXY_MODE !== "xff-rightmost") return "local";
   const forwarded = headers.get("x-forwarded-for");
-  if (forwarded) {
-    const parts = forwarded
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const rightmost = parts[parts.length - 1];
-    if (rightmost) {
-      return sanitizeClientKey(rightmost);
-    }
-  }
-  const realIp = headers.get("x-real-ip")?.trim();
-  if (realIp) {
-    return sanitizeClientKey(realIp);
-  }
-  return "local";
+  const candidate = forwarded?.slice(forwarded.lastIndexOf(",") + 1).trim();
+  return candidate && isIP(candidate) ? candidate : "local";
 }

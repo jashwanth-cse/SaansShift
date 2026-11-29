@@ -1,5 +1,8 @@
+/** Shared contracts for pure planning, API validation, and accessible presentation. */
+/** Curated city identifiers accepted by both the browser and API. */
 export type CityId = "delhi" | "noida" | "gurugram" | "lucknow" | "chennai";
 
+/** Public city-center coordinates and display metadata. */
 export interface CityMeta {
   id: CityId;
   label: string;
@@ -8,16 +11,22 @@ export interface CityMeta {
   longitude: number;
 }
 
+/** Actual forecast provenance and freshness, independent of generation mode. */
 export type DataMode = "fixture" | "fresh" | "stale" | "unavailable";
 
+/** Versioned synthetic scenarios for demonstrations and deterministic checks. */
 export type FixtureVariant = "oracle" | "high_aqi" | "missing_hour";
 
+/** Whether a validated model response or deterministic rules produced the brief. */
 export type GenerationMode = "gemini" | "rules";
 
+/** The user-selected conservative AQI policy. */
 export type HouseholdPreference = "general" | "extra_caution";
 
+/** Transport alternatives supported by the comparison interface. */
 export type CommuteMode = "car" | "bus" | "walk" | "metro";
 
+/** Public reference and the precise scope of claims it supports. */
 export interface SourceRef {
   id: string;
   title: string;
@@ -26,6 +35,7 @@ export interface SourceRef {
   scopeNote: string;
 }
 
+/** One modeled hour; missing measurements remain null. */
 export interface HourlyPoint {
   /** UTC epoch milliseconds for the start of the 1-hour interval [timeMs, timeMs + 3600_000). */
   timeMs: number;
@@ -35,6 +45,7 @@ export interface HourlyPoint {
   usAqi: number | null;
 }
 
+/** A timestamped, city-scoped forecast with explicit provenance. */
 export interface ForecastSnapshot {
   mode: DataMode;
   cityId: CityId;
@@ -52,6 +63,7 @@ export interface ForecastSnapshot {
   hourly: HourlyPoint[];
 }
 
+/** A baseline or proposed routine event on the scenario day. */
 export interface ScheduleEvent {
   id: string;
   title: string;
@@ -63,6 +75,7 @@ export interface ScheduleEvent {
   note?: string;
 }
 
+/** Bounded household choices; no names, addresses, or medical details. */
 export interface HouseholdInputs {
   cityId: CityId;
   preference: HouseholdPreference;
@@ -81,12 +94,14 @@ export interface HouseholdInputs {
   usesIncenseOrSmoke: boolean;
 }
 
+/** Independent requested changes, resolved against current eligibility. */
 export interface DraftSelection {
   applyWalkShift: boolean;
   selectedCommuteMode: CommuteMode;
   selectedIndoorActionId: ActionId | null;
 }
 
+/** A fully covered walk interval with improvement and caution decisions. */
 export interface WalkCandidate {
   startMin: number;
   endMin: number;
@@ -102,6 +117,7 @@ export interface WalkCandidate {
   absShiftMin: number;
 }
 
+/** Baseline, candidate, and applied concentration-time proxy values. */
 export interface ExposureComparison {
   status: "comparable" | "no_candidate" | "unknown_baseline" | "unknown_forecast";
   reason: string;
@@ -121,6 +137,7 @@ export interface ExposureComparison {
   effectiveProxy: number | null;
 }
 
+/** Direct operating CO2 estimate or an explicitly qualitative alternative. */
 export interface CommuteModeEstimate {
   mode: CommuteMode;
   label: string;
@@ -132,6 +149,7 @@ export interface CommuteModeEstimate {
   qualitativeNote: string;
 }
 
+/** Independent per-traveler round-trip emissions comparison. */
 export interface CommuteComparison {
   baselineMode: "car";
   baselineKgCo2: number;
@@ -145,6 +163,7 @@ export interface CommuteComparison {
   applied: boolean;
 }
 
+/** Allowlisted actions that may appear in a grounded brief. */
 export type ActionId =
   | "shift_walk"
   | "indoor_postpone_walk"
@@ -154,6 +173,7 @@ export type ActionId =
   | "reduce_indoor_combustion"
   | "consider_hepa_cleaner";
 
+/** Server-computed evidence identifiers available to the explanation contract. */
 export type EvidenceId =
   | "ev_walk_proxy"
   | "ev_walk_caution"
@@ -164,6 +184,7 @@ export type EvidenceId =
   | "ev_indoor_cleaner"
   | "ev_forecast_mode";
 
+/** Allowlisted explanation categories, further scoped by action. */
 export type ReasonKind =
   | "exposure_reduction"
   | "fixed_constraint"
@@ -174,6 +195,7 @@ export type ReasonKind =
   | "filtration_support"
   | "data_provenance";
 
+/** Reviewed source-control guidance with applicability, caveat, and citations. */
 export interface IndoorAction {
   id: Extract<
     ActionId,
@@ -187,6 +209,7 @@ export interface IndoorAction {
   recommended: boolean;
 }
 
+/** An eligible action and the evidence/reason scopes permitted for it. */
 export interface FactActionEntry {
   actionId: ActionId;
   title: string;
@@ -196,6 +219,7 @@ export interface FactActionEntry {
   summaryFact: string;
 }
 
+/** Bounded authoritative facts used by both model and fallback explanations. */
 export interface FactBundle {
   cityLabel: string;
   dataMode: DataMode;
@@ -207,6 +231,7 @@ export interface FactBundle {
   factsById: Record<EvidenceId, string>;
 }
 
+/** Constrained response structure; all identifiers require semantic validation. */
 export interface GeneratedBrief {
   actionOrder: ActionId[];
   reasons: Array<{
@@ -217,6 +242,7 @@ export interface GeneratedBrief {
   }>;
 }
 
+/** Validated brief with the actual generation mode and fallback metadata. */
 export interface ResolvedBrief {
   generationMode: GenerationMode;
   fallbackReason?: string;
@@ -224,6 +250,7 @@ export interface ResolvedBrief {
   brief: GeneratedBrief;
 }
 
+/** Complete deterministic view model derived from a forecast and household draft. */
 export interface ComputedPlan {
   snapshot: Omit<ForecastSnapshot, "hourly"> & { hourlyCount: number };
   hourly: HourlyPoint[];

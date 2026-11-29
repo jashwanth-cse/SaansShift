@@ -6,6 +6,7 @@ import {
   MAX_UPSTREAM_BYTES,
   resetForecastCacheForTests,
 } from "@/server/forecast";
+import { ipv4HttpsGet } from "@/server/forecast-transport";
 
 class FakeHttpResponse extends EventEmitter {
   statusCode: number;
@@ -32,6 +33,66 @@ describe("Forecast IPv4 HTTPS transport & in-flight deduplication", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it.each([204, 205, 304])(
+    "handles upstream bodyless HTTP %s without an uncaught exception",
+    async (status) => {
+      vi.spyOn(https, "get").mockImplementation(((
+        _url: unknown,
+        _opts: unknown,
+        callback: unknown,
+      ) => {
+        const request = new FakeClientRequest();
+        queueMicrotask(() => {
+          const response = new FakeHttpResponse(status);
+          (callback as (r: FakeHttpResponse) => void)(response);
+          response.emit("end");
+        });
+        return request as unknown as ReturnType<typeof https.get>;
+      }) as typeof https.get);
+      expect((await fetchCityForecast("delhi")).mode).toBe("unavailable");
+    },
+  );
+
+  it.each(["error", "aborted"])("maps response %s to an unavailable snapshot", async (event) => {
+    vi.spyOn(https, "get").mockImplementation(((
+      _url: unknown,
+      _opts: unknown,
+      callback: unknown,
+    ) => {
+      const request = new FakeClientRequest();
+      queueMicrotask(() => {
+        const response = new FakeHttpResponse(200);
+        (callback as (r: FakeHttpResponse) => void)(response);
+        response.emit(event, new Error("secret upstream failure"));
+      });
+      return request as unknown as ReturnType<typeof https.get>;
+    }) as typeof https.get);
+    const snapshot = await fetchCityForecast("delhi");
+    expect(snapshot.mode).toBe("unavailable");
+    expect(snapshot.reason).not.toContain("secret");
+  });
+
+  it("does not open a socket for an already-aborted request", async () => {
+    const spy = vi.spyOn(https, "get");
+    await expect(
+      ipv4HttpsGet("https://example.invalid", { signal: AbortSignal.abort() }),
+    ).rejects.toMatchObject({ name: "AbortError" });
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("aborts a stalled upstream request at its configured deadline", async () => {
+    vi.useFakeTimers();
+    const request = new FakeClientRequest();
+    const destroy = vi.spyOn(request, "destroy");
+    vi.spyOn(https, "get").mockReturnValue(request as unknown as ReturnType<typeof https.get>);
+    const result = fetchCityForecast("delhi", { timeoutMs: 100 });
+    await vi.advanceTimersByTimeAsync(100);
+    expect((await result).mode).toBe("unavailable");
+    expect((await result).reason).toContain("timed out");
+    expect(destroy).toHaveBeenCalledOnce();
   });
 
   it("deduplicates concurrent default HTTPS forecast requests and handles valid JSON", async () => {

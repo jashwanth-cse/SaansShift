@@ -11,6 +11,7 @@ const eslintConfig = [
       "playwright-report/**",
       "test-results/**",
       "coverage/**",
+      ".audit-cache/**",
     ],
   },
 ];

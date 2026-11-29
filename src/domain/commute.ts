@@ -1,3 +1,5 @@
+/** Historical direct operating CO2 estimates, kept independent of outdoor exposure. */
+import { INPUT_LIMITS } from "@/domain/constants";
 import type {
   CommuteComparison,
   CommuteMode,
@@ -20,6 +22,7 @@ const MODE_LABELS: Record<CommuteMode, string> = {
   metro: "Metro / local rail",
 };
 
+/** Compare available round-trip modes without hiding flat or increased emissions. */
 export function computeCommuteComparison(
   inputs: HouseholdInputs,
   selectedModeRequested: CommuteMode,
@@ -27,7 +30,10 @@ export function computeCommuteComparison(
   const safeOneWayKm = Math.max(0, Number.isFinite(inputs.oneWayKm) ? inputs.oneWayKm : 0);
   const safePassengers = Math.max(
     1,
-    Math.min(6, Math.round(Number.isFinite(inputs.carPassengers) ? inputs.carPassengers : 1)),
+    Math.min(
+      INPUT_LIMITS.carPassengers.max,
+      Math.round(Number.isFinite(inputs.carPassengers) ? inputs.carPassengers : 1),
+    ),
   );
   const assumedSameBusDistance = inputs.busOneWayKm === null;
   const safeBusOneWayKm = Math.max(
@@ -89,7 +95,7 @@ export function computeCommuteComparison(
     },
   ];
 
-  // Pick lowest quantified available alternate if lower than baseline car
+  // Preserve flat or worse alternatives so the user can inspect the actual comparison.
   const quantifiedAlternates = options.filter(
     (opt) => opt.mode !== "car" && opt.available && opt.quantified && opt.roundTripKgCo2 !== null,
   );

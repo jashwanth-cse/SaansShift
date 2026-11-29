@@ -7,6 +7,7 @@ export const dynamic = "force-dynamic";
 
 const airLimiter = new MemoryRateLimiter({ maxRequests: 60, windowMs: 60_000 });
 
+/** Return a rate-limited, allowlisted city forecast with explicit provenance. */
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const clientKey = getClientRateLimitKey(request.headers);
   const rate = airLimiter.check(clientKey);

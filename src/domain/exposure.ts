@@ -1,3 +1,4 @@
+/** Deterministic walk comparisons with complete coverage and conservative caution rules. */
 import {
   CANDIDATE_STEP_MIN,
   HOUR_MS,
@@ -89,7 +90,7 @@ export function computeIntervalProxy(
 
   const sorted = preSorted ?? normalizeSortedHourly(hourly);
   const totalRequiredMs = endMs - startMs;
-  let coveredMs = 0;
+  let coveredUntilMs = startMs;
   let proxyUgHm3 = 0;
   let maxUsAqi: number | null = null;
   let hasMissingAqi = false;
@@ -99,14 +100,19 @@ export function computeIntervalProxy(
     if (ptEnd <= startMs) continue;
     if (pt.timeMs >= endMs) break;
 
-    const overlapMs = Math.min(endMs, ptEnd) - Math.max(startMs, pt.timeMs);
+    const overlapStartMs = Math.max(startMs, pt.timeMs);
+    const overlapEndMs = Math.min(endMs, ptEnd);
+    const overlapMs = overlapEndMs - overlapStartMs;
     if (overlapMs <= 0) continue;
+
+    // Neither overlapping samples nor accumulated duration can prove continuous coverage.
+    if (overlapStartMs !== coveredUntilMs) return INCOMPLETE_INTERVAL;
 
     if (pt.pm25 === null || !Number.isFinite(pt.pm25) || pt.pm25 < 0) {
       return INCOMPLETE_INTERVAL;
     }
 
-    coveredMs += overlapMs;
+    coveredUntilMs = overlapEndMs;
     proxyUgHm3 += pt.pm25 * (overlapMs / HOUR_MS);
 
     if (pt.usAqi === null || !Number.isFinite(pt.usAqi) || pt.usAqi < 0) {
@@ -116,7 +122,7 @@ export function computeIntervalProxy(
     }
   }
 
-  if (coveredMs < totalRequiredMs) {
+  if (coveredUntilMs !== endMs) {
     return INCOMPLETE_INTERVAL;
   }
 
@@ -266,7 +272,7 @@ function formatComparableReason(
   if (best.cautionState === "elevated_extra_caution") {
     return `With extra caution selected and modeled US AQI at ${best.maxUsAqi} (>${US_AQI_EXTRA_CAUTION}), indoor or postpone is prioritized even though PM2.5 drops.`;
   }
-  return `Shifting to ${formatMinRangeAsIst(best.startMin, walkDurationMin, dayOffset)} avoids the higher morning PM2.5 while keeping fixed school pickup untouched.`;
+  return `Shifting to ${formatMinRangeAsIst(best.startMin, walkDurationMin, dayOffset)} avoids the higher baseline PM2.5 while keeping fixed school pickup untouched.`;
 }
 
 /**
@@ -393,9 +399,7 @@ export function buildExposureComparison(
       baselineProxy: baselineMetrics.proxyUgHm3,
       baselineTwa: baselineMetrics.twaUgM3,
       baselineMaxUsAqi: baselineMetrics.maxUsAqi,
-      cautionPrimaryIndoor:
-        best.cautionState !== "ok" ||
-        (baselineMetrics.maxUsAqi !== null && baselineMetrics.maxUsAqi >= US_AQI_GENERAL_CAUTION),
+      cautionPrimaryIndoor: best.cautionState !== "ok" || baselineCaution,
       candidate: best,
       allCandidatesCount: candidates.length,
       deltaProxy,
