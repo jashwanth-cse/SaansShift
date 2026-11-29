@@ -66,8 +66,18 @@ test.describe("real service worker lifecycle", () => {
       await navigator.serviceWorker.register("/sw.js?lifecycle-test=updated", { scope: "/" });
     });
     await expect
-      .poll(async () => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL ?? ""))
-      .toContain("lifecycle-test=updated");
+      .poll(async () =>
+        page.evaluate(() => ({
+          url: navigator.serviceWorker.controller?.scriptURL ?? "",
+          state: navigator.serviceWorker.controller?.state ?? "",
+        })),
+      )
+      .toEqual(
+        expect.objectContaining({
+          url: expect.stringContaining("lifecycle-test=updated"),
+          state: "activated",
+        }),
+      );
 
     const cacheState = await page.evaluate(async () => ({
       names: await caches.keys(),

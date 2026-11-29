@@ -257,7 +257,9 @@ test("malformed explanation payload shows a retryable error and preserves the pl
   await page.goto("/");
   await showSection(page, "At Home");
   await page.getByRole("button", { name: "Explain my plan" }).click();
-  await expect(page.getByRole("alert")).toContainText("Could not generate an explanation");
+  await expect(page.getByTestId("brief-card").getByRole("alert")).toContainText(
+    "Could not generate an explanation",
+  );
   await expect(page.getByRole("button", { name: "Explain my plan" })).toBeEnabled();
   await expect(page.getByTestId("brief-output")).toHaveCount(0);
   await page.getByLabel("Outdoor-vented kitchen exhaust available").uncheck();
